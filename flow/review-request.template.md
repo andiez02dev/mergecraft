@@ -8,6 +8,7 @@ Head SHA: <commit-to-review>
 Round: <n>
 Previous review: <report or none>
 Previous reviewed SHA: <commit or none>
+Previous review ref: <local ref preserving that SHA before amend/rebase, or none; if unavailable review from Base SHA>
 Report: .flow/review.md
 
 ## Scope and acceptance
@@ -15,11 +16,14 @@ Report: .flow/review.md
 - <later rounds: findings to confirm, new diff, related impact>
 
 ## Verify
+Builder evidence: <tested HEAD, Build log and raw log paths, commands, exit codes, environment and any deviations>
+
+Additional Reviewer checks (risk-focused checks and any missing/invalid checks; explain each choice):
 ```sh
 <exact commands and environment conditions>
 ```
 
-Read the plan and repo rules; confirm base/head and that no checkout is changing; repo rules take precedence. Read the diff and related code, acceptance, scope and tests. Pick checks with the `scoped-verify` skill (diff since the previous reviewed SHA; full suite/Postgres only in the final round or for DB/migration changes) unless the plan/rules require otherwise. Record commands, exit codes and evidence; red or unrunnable checks must be stated, never reported as PASS. A `built` status is not evidence.
+Read the plan and repo rules; confirm base/head and that no checkout is changing; repo rules take precedence. Read the diff and related code, acceptance, scope and tests. After amend/rebase use `git diff <previous-reviewed-sha> <head-sha>` to compare trees, not a merge-base diff; if the old tree is unavailable, review from Base SHA. Use `scoped-verify` (diff since the previous reviewed SHA): validate Builder commands, raw logs, exit codes, coverage and relevant environment on this exact HEAD before reusing results. Full Verify/Postgres in the final round may be covered by valid Builder evidence; independently run the riskiest scoped checks. Rerun missing/invalid checks; require full Verify again only when affected scope is unclear or explicit repo/user rules require an independent full run. A final round alone does not require duplicate full Verify. Record deviations such as worker limits and confirm no required tests were omitted. Red or unrunnable checks must be stated, never reported as PASS. A `built` status is not evidence.
 
 Report:
 ```text
@@ -30,7 +34,8 @@ Blocking findings:
 Optional suggestions:
 - <non-blocking>
 Checks:
-- <command> → <exit code, pass/fail, log>
+- Reused Builder evidence: <tested SHA, command, exit code, pass/fail, log>
+- Run by Reviewer: <command> → <exit code, pass/fail, log>
 Limitations:
 - <what was not verified>
 ```

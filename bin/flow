@@ -8,7 +8,7 @@ usage() { cat <<'EOF'
 Usage: flow <command> [args]
 
   new <name> [-r repo] [-b base]   create an Orca worktree and open Coding Flow in it
-  open [worktree]                  open Coding Flow (Lead + tracker)
+  open [worktree]                  open Coding Flow (Lead left, Builder right, tracker)
   manual [worktree]                open the 4-pane manual layout
   track [worktree]                 run the tracker in this terminal
   review <worktree> <round|request.md>   open a Reviewer (only after you approved it)

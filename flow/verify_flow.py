@@ -69,13 +69,20 @@ with open(os.environ['FLOW_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sys.argv
         assert result.returncode == 0, result.stderr
         assert value(calls[0], '--title') == title
         assert value(calls[0], '--worktree') == 'path:' + str(worktree)
-        assert sum(c[:2] == ['terminal', 'split'] for c in calls) == 1
+        splits = [c for c in calls if c[:2] == ['terminal', 'split']]
+        assert len(splits) == 2, splits
+        assert value(splits[0], '--terminal') == 'term_1'
+        assert value(splits[0], '--direction') == 'vertical'
+        assert value(splits[0], '--command') == 'codex'
+        assert value(splits[1], '--terminal') == 'term_1'
+        assert value(splits[1], '--direction') == 'horizontal'
         commands = execute_commands(calls)
         assert commands[0] == ['--model', 'claude-opus-5-5', '--effort', 'high',
                                '--append-system-prompt-file', str(flow / 'coordinator.md')], commands
-        assert commands[1] == [str(worktree)], commands
+        assert commands[1:] == [[], [str(worktree)]], commands
+        assert 'builder=term_2' in result.stdout, result.stdout
         assert not (worktree / 'INJECTED').exists()
-    print('PASS: default/custom/cwd layout, model, Lead guide preloaded as system prompt, safe command arguments')
+    print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, model, guide, safe arguments')
 
     result, calls = run('manual-layout.sh', [str(worktree)])
     assert result.returncode == 0, result.stderr
@@ -106,11 +113,11 @@ with open(os.environ['FLOW_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sys.argv
         assert result.returncode != 0 and not calls, (args, result, calls)
     print('PASS: reviewer refuses missing arguments or request before launching')
 
-    for script, args, stages in [('layout.sh', [str(worktree)], [1, 2, 3]),
+    for script, args, stages in [('layout.sh', [str(worktree)], [1, 2, 3, 4, 5, 6]),
                                   ('manual-layout.sh', [str(worktree)], [1, 2, 3, 4, 5]),
                                   ('review.sh', [str(worktree), '1'], [1])]:
         for stage in stages:
-            modes = ['exit', 'bad-json', 'no-handle', 'refused'] if stage < (3 if script == 'layout.sh' else 5) else ['exit']
+            modes = ['exit', 'bad-json', 'no-handle', 'refused'] if stage < (4 if script == 'layout.sh' else 5) else ['exit']
             for mode in modes:
                 result, calls = run(script, args, mode=mode, fail_at=stage)
                 assert result.returncode != 0, (script, stage, mode, result)

@@ -16,6 +16,8 @@ git diff --name-only <prev_reviewed_sha> <head_sha>
 
 If the plan has a `## Scoped checks` table, use it. Otherwise use this default (layout: `fe/` frontend + Python backend):
 
+The table defines required coverage, not duplicate runs. Apply step 4 before running checks, including DB changes and the final round.
+
 | Changed paths | Run |
 |---|---|
 | Only `fe/**` | in `fe/`: `npm run lint`, `npm run typecheck`, `npx vitest run --changed <prev_reviewed_sha>` |
@@ -32,7 +34,9 @@ Mixed diffs: union of the rows. When unsure which row applies, go one level wide
 - No match found → run the whole `tests/` on SQLite (not Postgres).
 
 ## 4. Reuse evidence
-If the Build log shows the plan's Verify ran on exactly `<head_sha>` with exit 0, read it and only re-run the riskiest scoped check. A different SHA = no evidence.
+Validate the Build log against raw logs: exact `<head_sha>`, actual commands/flags, exit codes, required test coverage and relevant environment. Confirm the checkout has no untested changes. A `built` status or summary alone is not evidence; a different SHA is not reusable evidence for this HEAD.
+
+Reuse valid results, including full Verify/Postgres for DB changes and the final round, and independently run the riskiest scoped checks. A final round alone does not require duplicate full Verify. Rerun missing/invalid checks or those affected by code/environment changes; widen to full Verify if affected scope is unclear or explicit repo/user rules require an independent full run. Record worker-limit deviations and check coverage/timeouts before accepting them; different concurrency alone does not invalidate a complete run.
 
 ## 5. Report
-List: scope (files), which row(s) chose the checks, each command + exit code + pass/fail counts, and anything skipped with the reason (e.g. "Postgres skipped: FE-only diff, runs in final round"). Never claim PASS for checks not run. Freshly run scoped checks count as the full verification evidence required by `verification-before-completion` for this scope; claims must stay limited to that scope. Repo rules and an explicit plan requirement override this skill.
+List: scope (files), which row(s) chose the checks, each command + exit code + pass/fail counts, and anything skipped with the reason. Separate reused Builder evidence (SHA and log paths) from checks run by the Reviewer; never describe a reused result as a fresh run. Freshly run scoped checks count as the verification evidence required by `verification-before-completion` for this scope; claims must stay limited to that scope. Repo rules and explicit independent-run requirements override this skill.

@@ -22,8 +22,11 @@ except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
 LEAD=$(orca terminal create --worktree "path:$WT" --title "$TITLE" \
   --command "claude --model claude-opus-5-5 --effort high --append-system-prompt-file ${(q)FLOW}/coordinator.md" --json | h)
+B1=$(orca terminal split --terminal "$LEAD" --direction vertical \
+  --command codex --json | h)
 TR=$(orca terminal split --terminal "$LEAD" --direction horizontal \
   --command "${(q)FLOW}/track.sh ${(q)WT}" --json | h)
 orca terminal set-pane-title --terminal "$LEAD" --title "lead · Claude Opus 5.5 high" >/dev/null
+orca terminal set-pane-title --terminal "$B1" --title "builder · codex (main)" >/dev/null
 orca terminal set-pane-title --terminal "$TR" --title tracker >/dev/null
-print -r -- "lead=$LEAD tracker=$TR"
+print -r -- "lead=$LEAD builder=$B1 tracker=$TR"
