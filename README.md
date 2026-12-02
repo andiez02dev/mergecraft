@@ -44,6 +44,13 @@ The default opens one terminal tab: Lead on the left, an idle Codex Builder on t
 
 Bundled skills: `scoped-verify`, `verification-before-completion`, `tdd`, `diagnosing-bugs`. `orchestration`/`orca-cli` come with Orca. Codex/Claude accounts are chosen by you in Orca; the flow never picks accounts. Repo rules always win over this flow.
 
+## Extend
+- **Skill**: add `skills/<name>/` with `SKILL.md` (frontmatter `name: <name>` and a `description`) and `agents/openai.yaml` with its Codex policy (`allow_implicit_invocation: true` so Codex may load it whenever it fits, which every bundled skill uses; `false` only for a skill that must be invoked as `$name`). `./install.sh` links every skill folder.
+- **Role**: add `agents/mergecraft/<role>.md` opening with `# Mergecraft — <Role>`, three lines `<ROLE>_AGENT/_MODEL/_EFFORT` in `mergecraft/models.conf`, and the sentences in `lead.md` that say when the Lead calls it with `mergecraft start <role> <request>`.
+- **Agent CLI**: one branch in `agent_flags` in `bin/mergecraft` saying how it takes a model and an effort.
+
+`verify_mergecraft.py` fails when a role lacks its role file or config lines, or a skill lacks its frontmatter or policy.
+
 ## Test
 `python3 mergecraft/verify_mergecraft.py` (stubs the Orca boundary; does not run real AI sessions).
 

@@ -13,7 +13,7 @@ REPO = ROOT.parent
 
 
 def roles_and_skills(repo):
-    """Extension contract: models.conf roles match the role files."""
+    """Extension contract: models.conf roles match the role files; every skill folder is complete."""
     keys = re.findall(r'^([A-Z][A-Z0-9_]*)_(AGENT|MODEL|EFFORT)=\S', (repo / 'mergecraft/models.conf').read_text(), re.M)
     roles = {r.lower() for r, _ in keys}
     for role in roles:
@@ -24,6 +24,12 @@ def roles_and_skills(repo):
              if re.match(rf'# Mergecraft — {re.escape(p.stem)}\b', p.read_text(), re.I)}
     assert roles == files, ('models.conf roles != role files (agents/mergecraft/<role>.md opening "# Mergecraft — <Role>")',
                             sorted(roles), sorted(files))
+    for d in sorted(p for p in (repo / 'skills').iterdir() if p.is_dir()):
+        front = re.match(r'---\n(.*?)\n---\n', (d / 'SKILL.md').read_text(), re.S)
+        meta = dict(re.findall(r'^(\w+):[ \t]*(.*)$', front.group(1), re.M)) if front else {}
+        assert meta.get('name') == d.name and meta.get('description', '').strip(), ('SKILL.md needs name = folder and a description', d.name)
+        policy = (d / 'agents/openai.yaml').read_text() if (d / 'agents/openai.yaml').exists() else ''
+        assert re.search(r'^policy:\n  allow_implicit_invocation: (true|false)$', policy, re.M), ('no explicit Codex invocation policy', d.name)
     return roles
 
 STUB = '''#!/usr/bin/env python3
@@ -319,7 +325,27 @@ else: sys.exit(9)
         raise SystemExit('FAIL: a models.conf role without a role file passed the extension check')
     except AssertionError:
         pass
-    print('PASS: a new role (role file + three models.conf lines) works with mergecraft model/start; a missing role file is caught')
+    (copy / 'agents/mergecraft/tester.md').write_text('# Mergecraft — Tester\n')
+    new_skill = copy / 'skills/new-skill'
+    (new_skill / 'agents').mkdir(parents=True)
+    (new_skill / 'agents/openai.yaml').write_text('policy:\n  allow_implicit_invocation: true\n')
+    (new_skill / 'SKILL.md').write_text('---\nname: new-skill\ndescription: Use when testing.\n---\n')
+    roles_and_skills(copy)   # a dropped-in skill folder needs nothing else
+    for broken in ['---\nname: new-skill\ndescription:\n---\n', '---\nname: other\ndescription: x\n---\n']:
+        (new_skill / 'SKILL.md').write_text(broken)
+        try:
+            roles_and_skills(copy)
+            raise SystemExit('FAIL: a skill with bad frontmatter passed the extension check')
+        except AssertionError:
+            pass
+    (new_skill / 'SKILL.md').write_text('---\nname: new-skill\ndescription: Use when testing.\n---\n')
+    (new_skill / 'agents/openai.yaml').write_text('interface:\n  display_name: "New"\n')
+    try:
+        roles_and_skills(copy)
+        raise SystemExit('FAIL: a skill without an explicit Codex policy passed the extension check')
+    except AssertionError:
+        pass
+    print('PASS: a new role (role file + three models.conf lines) works with mergecraft model/start; a new skill folder needs only SKILL.md and openai.yaml; missing parts are caught')
 
 # Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
 agents = (REPO / 'agents/AGENTS.md').read_text()

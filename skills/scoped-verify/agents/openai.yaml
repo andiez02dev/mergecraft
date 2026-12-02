@@ -1,0 +1,5 @@
+interface:
+  display_name: "Scoped Verify"
+  short_description: "Pick only the checks a diff can affect"
+policy:
+  allow_implicit_invocation: true

@@ -44,6 +44,14 @@ Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start rev
 
 Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n` cho từng file `layout.sh`, `manual-layout.sh`, `track.sh`, `../bin/mergecraft` (chạy riêng từng file mới kiểm tra đủ). Kiểm tra dùng executable stub ở ranh giới Orca, không gọi AI hoặc mở UI thật. Kiểm tra không chứng minh callback, tài khoản đăng nhập, model thực tế hay toàn bộ vòng build/review hoạt động. Chưa có số đo tiết kiệm token.
 
+## Mở rộng
+
+- Thêm skill: tạo thư mục `skills/<tên>/` có `SKILL.md` (frontmatter `name` trùng tên thư mục, có `description`) và `agents/openai.yaml` khai báo `allow_implicit_invocation` cho Codex.
+- Thêm vai trò: tạo `agents/mergecraft/<role>.md` mở đầu bằng `# Mergecraft — <Role>`, thêm ba dòng `<ROLE>_AGENT/_MODEL/_EFFORT` vào `models.conf`, rồi viết vào `lead.md` khi nào Lead gọi nó bằng `mergecraft start <role> <request>`.
+- Thêm CLI agent: thêm một nhánh trong `agent_flags` của `bin/mergecraft`.
+
+`verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.
+
 ## Khôi phục
 
 Bản gốc và manifest nằm trong `.flow/live-backup` của worktree triển khai; đường dẫn chính xác được ghi trong `.flow/build-result.md`. Trước khôi phục, so manifest với file đang cài để tránh ghi đè chỉnh sửa mới của bạn. Khôi phục `layout.sh` từ backup, giữ quyền executable. Các file mới chỉ xóa khi bạn muốn; `track.sh` và `codex2` không bị thay đổi. Không ghi đè terminal đang chạy: thay đổi có hiệu lực khi mở Mergecraft mới.
