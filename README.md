@@ -1,6 +1,6 @@
 # Mergecraft
 
-Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): Claude plans and coordinates, Codex builds, a fresh Claude session reviews. Hand-offs go through files in `.flow/` in each worktree.
+Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): the Lead plans and coordinates, the Builder builds, a fresh Reviewer session reviews. By default (`mergecraft/models.conf`) the Lead and Reviewer are Claude and the Builder is Codex. Hand-offs go through files in `.flow/` in each worktree.
 
 - **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`agents/mergecraft/lead.md`](agents/mergecraft/lead.md).
 - **Builder** (Codex): builds, runs Verify, commits logical changes. Rules: [`agents/mergecraft/builder.md`](agents/mergecraft/builder.md).
@@ -50,6 +50,10 @@ Bundled skills: `scoped-verify`, `verification-before-completion`, `tdd`, `diagn
 - **Agent CLI**: one branch in `agent_flags` in `bin/mergecraft` saying how it takes a model and an effort.
 
 `verify_mergecraft.py` fails when a role lacks its role file or config lines, or a skill lacks its frontmatter or policy.
+
+Two limits:
+- The Lead must run on Claude: `layout.sh` refuses any other `LEAD_AGENT`, because the Lead rules load through Claude's `--append-system-prompt-file`.
+- The Builder pane opened by the layout takes its model and effort when the layout opens; the Lead adopts it with `worker-start --terminal`, which cannot take `--model` or `--effort`. A `models.conf` change reaches that pane only after you reopen the layout.
 
 ## Test
 `python3 mergecraft/verify_mergecraft.py` (stubs the Orca boundary; does not run real AI sessions).

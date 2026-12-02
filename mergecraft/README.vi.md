@@ -1,5 +1,17 @@
 # Mergecraft
 
+## Cài đặt
+
+Chạy từ thư mục gốc của repo:
+
+```sh
+./install.sh            # tạo link từ các vị trí cài tới repo này; sao lưu thứ bị thay thế
+./install.sh --status   # xem mỗi vị trí cài đang trỏ tới đâu
+./install.sh --copy     # chép file thay vì tạo link
+```
+
+## Lệnh
+
 Lệnh ngắn `mergecraft` (cài ở `~/.local/bin/mergecraft`), dùng cho mọi repo đã thêm vào Orca. Repo lấy từ `-r <tên|đường dẫn>` hoặc thư mục đang đứng:
 
 ```sh
@@ -23,7 +35,7 @@ Mở Mergecraft cho một worktree bất kỳ đã có trong Orca:
 ~/.orca/mergecraft/layout.sh /đường/dẫn/worktree "Tên riêng"
 ```
 
-Mặc định mở **một tab: Lead bên trái, Builder Codex bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; luật của Lead (`~/.agents/mergecraft/lead.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
+Mặc định mở **một tab: Lead bên trái, Builder (mặc định là Codex) bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; luật của Lead (`~/.agents/mergecraft/lead.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
 
 Bạn giao việc → Lead lập plan → giao việc vào pane Builder có sẵn trong cùng tab → nhận kết quả/kiểm tra → **hỏi bạn trước khi tạo Reviewer** (hoặc Lead tự review nếu thay đổi nhỏ, ít rủi ro). Không push/merge nếu bạn chưa giao. Tài khoản Codex và Claude do bạn tự chọn/chuyển trong Orca; Mergecraft không chọn tài khoản. Chạy script cần zsh, python3, Orca, Claude và Codex đã được thiết lập/đăng nhập.
 
@@ -42,7 +54,16 @@ Bố cục thủ công 4 pane cũ:
 
 Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. Dòng đầu của file request phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
 
-Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n` cho từng file `layout.sh`, `manual-layout.sh`, `track.sh`, `../bin/mergecraft` (chạy riêng từng file mới kiểm tra đủ). Kiểm tra dùng executable stub ở ranh giới Orca, không gọi AI hoặc mở UI thật. Kiểm tra không chứng minh callback, tài khoản đăng nhập, model thực tế hay toàn bộ vòng build/review hoạt động. Chưa có số đo tiết kiệm token.
+## Kiểm tra
+
+Từ thư mục gốc của repo:
+
+```sh
+python3 mergecraft/verify_mergecraft.py
+for f in install.sh bin/mergecraft mergecraft/*.sh; do zsh -n "$f"; done   # verify không kiểm cú pháp riêng từng script
+```
+
+Phần kiểm tra thay Orca bằng stub, không chạy phiên AI thật hay mở UI thật. Nó không chứng minh callback, tài khoản đăng nhập, model thực tế hay cả vòng build/review chạy đúng.
 
 ## Mở rộng
 
@@ -52,6 +73,15 @@ Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n` 
 
 `verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.
 
+Hai giới hạn:
+
+- Lead phải chạy bằng Claude: `layout.sh` từ chối `LEAD_AGENT` khác, vì luật của Lead được nạp qua cờ `--append-system-prompt-file` của Claude.
+- Pane Builder do layout mở nhận model và effort lúc mở layout; Lead nhận pane đó bằng `worker-start --terminal`, lệnh này không đi kèm được `--model` hay `--effort`. Sửa `models.conf` thì pane này chỉ đổi theo sau khi bạn mở lại layout.
+
 ## Khôi phục
 
-Bản gốc và manifest nằm trong `.flow/live-backup` của worktree triển khai; đường dẫn chính xác được ghi trong `.flow/build-result.md`. Trước khôi phục, so manifest với file đang cài để tránh ghi đè chỉnh sửa mới của bạn. Khôi phục `layout.sh` từ backup, giữ quyền executable. Các file mới chỉ xóa khi bạn muốn; `track.sh` và `codex2` không bị thay đổi. Không ghi đè terminal đang chạy: thay đổi có hiệu lực khi mở Mergecraft mới.
+`./install.sh` chuyển mọi file hoặc thư mục thật (không phải link) mà nó thay thế vào `~/.mergecraft-backups/<thời điểm>/`; link cũ thì chỉ bị xóa. Muốn lấy lại bản cũ, chép từ đó về chỗ cũ.
+
+Với cách cài mặc định bằng link, các vị trí cài trỏ thẳng vào repo, nên quay lại phiên bản trước chỉ cần `git checkout` hoặc `git revert` trong repo. Cài bằng `--copy` thì chạy lại `./install.sh --copy` sau khi quay lại.
+
+Terminal đang chạy giữ nguyên những gì đã nạp; thay đổi chỉ có hiệu lực ở phiên mở mới.
