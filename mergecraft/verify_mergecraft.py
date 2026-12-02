@@ -120,22 +120,12 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert not (worktree / 'INJECTED').exists()
     print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, models.conf flags, guide, safe arguments')
 
-    result, calls = run('manual-layout.sh', [str(worktree)])
-    assert result.returncode == 0, result.stderr
-    assert value(calls[0], '--title') == 'Mergecraft · ' + worktree.name
-    assert sum(c[:2] == ['terminal', 'split'] for c in calls) == 3
-    commands = execute_commands(calls)
-    assert commands == [claude_flags('LEAD'), codex_flags('BUILDER'), codex_flags('BUILDER'), [str(worktree)]], commands
-    assert sum(value(c, '--command').startswith('codex ') for c in calls if '--command' in c) == 2
-    print('PASS: manual fallback keeps four panes and two codex builders, models.conf flags')
-
     # Switching an agent is a config edit; an unknown agent or a non-Claude Lead stops before Orca.
     write_models(BUILDER='claude')
-    for script, n in [('layout.sh', 1), ('manual-layout.sh', 2)]:
-        result, calls = run(script, [str(worktree)])
-        assert result.returncode == 0, result.stderr
-        builders = [value(c, '--command') for c in calls if c[:2] == ['terminal', 'split']][:n]
-        assert builders == ['claude ' + ' '.join(claude_flags('BUILDER'))] * n, builders
+    result, calls = run('layout.sh', [str(worktree)])
+    assert result.returncode == 0, result.stderr
+    builder = [value(c, '--command') for c in calls if c[:2] == ['terminal', 'split']][0]
+    assert builder == 'claude ' + ' '.join(claude_flags('BUILDER')), builder
     for bad in [dict(BUILDER='vim'), dict(LEAD='codex')]:
         write_models(**bad)
         result, calls = run('layout.sh', [str(worktree)])
@@ -143,15 +133,12 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
     write_models()
     print('PASS: launchers follow <ROLE>_AGENT; unknown agent or non-Claude Lead stops before any Orca call')
 
-    for script, args, stages in [('layout.sh', [str(worktree)], [1, 2, 3, 4, 5, 6]),
-                                  ('manual-layout.sh', [str(worktree)], [1, 2, 3, 4, 5])]:
-        for stage in stages:
-            modes = ['exit', 'bad-json', 'no-handle', 'refused'] if stage < (4 if script == 'layout.sh' else 5) else ['exit']
-            for mode in modes:
-                result, calls = run(script, args, mode=mode, fail_at=stage)
-                assert result.returncode != 0, (script, stage, mode, result)
-                assert len(calls) == stage, (script, stage, mode, calls)
-                assert not result.stdout.strip(), (script, stage, mode, result.stdout)
+    for stage in [1, 2, 3, 4, 5, 6]:
+        for mode in ['exit', 'bad-json', 'no-handle', 'refused'] if stage < 4 else ['exit']:
+            result, calls = run('layout.sh', [str(worktree)], mode=mode, fail_at=stage)
+            assert result.returncode != 0, (stage, mode, result)
+            assert len(calls) == stage, (stage, mode, calls)
+            assert not result.stdout.strip(), (stage, mode, result.stdout)
     print('PASS: Orca refusal/nonzero/malformed/missing handle stops without success or further commands')
 
     # bin/mergecraft: worktree name lookup and `new` wiring, against a stubbed Orca.
@@ -172,9 +159,8 @@ elif sys.argv[1:3] == ['worktree', 'create']: print(json.dumps({'ok': True, 'res
 elif sys.argv[1:3] == ['orchestration', 'worker-start']: print(json.dumps({'ok': True, 'result': {}}))
 else: sys.exit(9)
 ''')
-    for name in ['layout.sh', 'manual-layout.sh']:
-        (flow / name).write_text(recorder)
-        (flow / name).chmod(0o755)
+    (flow / 'layout.sh').write_text(recorder)
+    (flow / 'layout.sh').chmod(0o755)
     fenv = dict(env, MERGECRAFT_LISTING=json.dumps(listing), MERGECRAFT_NEW_PATH=str(wt_path))
 
     def mergecraft_cmd(args, cwd, repo=REPO, home=home):

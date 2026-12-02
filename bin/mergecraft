@@ -9,7 +9,6 @@ Usage: mergecraft <command> [args]
 
   new <name> [-r repo] [-b base]   create an Orca worktree and open Mergecraft in it
   open [worktree]                  open Mergecraft (Lead left, Builder right, tracker)
-  manual [worktree]                open the 4-pane manual layout
   track [worktree]                 run the tracker in this terminal
   start <role> <request> [worktree]   start a fresh worker for a role from its request file
                                    (the Reviewer only after you approved the round)
@@ -125,10 +124,9 @@ if d.get("ok") is False or not w.get("path"): sys.exit("mergecraft: Orca did not
 print(w["path"])')
     print -r -- "worktree: $wt"
     exec "$FLOW/layout.sh" "$wt" ;;
-  open|manual|track)
+  open|track)
     wt=$(resolve_wt "${1:-}")   # separate assignment so a failed lookup stops here
-    case $cmd in open) exec "$FLOW/layout.sh" "$wt" ;; manual) exec "$FLOW/manual-layout.sh" "$wt" ;;
-      track) exec "$FLOW/track.sh" "$wt" ;; esac ;;
+    case $cmd in open) exec "$FLOW/layout.sh" "$wt" ;; track) exec "$FLOW/track.sh" "$wt" ;; esac ;;
   start)
     # Any role: flags from models.conf, rules from ~/.agents/mergecraft/<role>.md, which the
     # request must point to on its first line. Asks nothing: the Lead gets consent first.

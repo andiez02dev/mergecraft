@@ -14,7 +14,7 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 ## Layout
 | Path | Installs to |
 |---|---|
-| `mergecraft/` | `~/.orca/mergecraft/` (layouts, review request template, tracker, `models.conf`) |
+| `mergecraft/` | `~/.orca/mergecraft/` (layout, review request template, tracker, `models.conf`) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
 | `agents/mergecraft/` | `~/.agents/mergecraft/` (role files `<role>.md`, plan, review and repo-profile templates, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
@@ -32,7 +32,6 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 ```zsh
 mergecraft new FNX-60-some-task [-b base] [-r repo]   # create a worktree; Lead left, Builder right, tracker below Lead
 mergecraft open [worktree]                            # open Mergecraft; worktree = name from `mergecraft ls` or path, default cwd
-mergecraft manual [worktree]                          # 4-pane manual layout
 mergecraft track [worktree]                           # tracker in this terminal
 mergecraft start <role> <request.md> [worktree]       # fresh worker for a role; the Reviewer only after you approved the round
 mergecraft ls [-r repo]                               # worktrees of the current repo (all repos outside one)

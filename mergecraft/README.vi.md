@@ -17,7 +17,6 @@ Lệnh ngắn `mergecraft` (cài ở `~/.local/bin/mergecraft`), dùng cho mọi
 ```sh
 mergecraft new FNX-60-ten-task [-b base] [-r repo]   # tạo worktree; Lead trái, Builder phải, tracker dưới Lead
 mergecraft open [worktree]                           # mở Mergecraft; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
-mergecraft manual [worktree]                         # bố cục 4 pane
 mergecraft track [worktree]                          # tracker ngay trong terminal này
 mergecraft start <role> <request.md> [worktree]      # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý
 mergecraft ls [-r repo]                              # liệt kê worktree
@@ -45,12 +44,6 @@ Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file n�
 - Builder: `~/.agents/mergecraft/builder.md`.
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
 - Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
-
-Bố cục thủ công 4 pane cũ:
-
-```sh
-~/.orca/mergecraft/manual-layout.sh /đường/dẫn/worktree
-```
 
 Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. Dòng đầu của file request phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
 
