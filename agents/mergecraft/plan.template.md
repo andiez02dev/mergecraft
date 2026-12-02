@@ -7,7 +7,7 @@ Dispatch: <builder dispatch id>
 Round: 0
 Last reviewed SHA: none
 Review path: <Lead for eligible low-risk changes, otherwise independent Reviewer; reason>
-Commit strategy: <new logical changes; corrections amend/fixup into existing commits when verified unpublished/unshared>
+Commit strategy: <new logical changes; correction targets per `~/.agents/mergecraft/commit-policy.md`>
 Rewrite safety: <remote/sharing evidence, target commits, preserved previous-review refs; or reason to preserve history>
 
 ## Goal
@@ -26,7 +26,7 @@ Rewrite safety: <remote/sharing evidence, target commits, preserved previous-rev
 ```
 <exact full-check commands, e.g. make check>
 ```
-Builder runs full Verify on the final HEAD. Reviewer validates and reuses that evidence, then runs risk-focused checks per `scoped-verify`; full coverage does not require a second full run unless repo/user rules explicitly require it or evidence is insufficient.
+Builder runs full Verify on the final HEAD (`builder.md`); what the Reviewer reuses or reruns follows `reviewer.md` § Verify.
 
 ## Scoped checks
 | Changed paths | Run |
