@@ -5,8 +5,8 @@ WT="${1:-$PWD}"; WT="${WT:A}"
 TITLE="${2:-Mergecraft · $(basename "$WT")}"
 FLOW="$HOME/.orca/mergecraft"
 LEAD_CMD=$(mergecraft model lead); BUILDER_CMD=$(mergecraft model builder)   # from models.conf
-# --append-system-prompt-file is Claude's flag for loading the Lead guide.
-[[ $LEAD_CMD == 'claude '* ]] || { print -u2 -- "layout.sh: LEAD_AGENT must be claude to load coordinator.md"; exit 1; }
+# --append-system-prompt-file is Claude's flag for loading the Lead's role file.
+[[ $LEAD_CMD == 'claude '* ]] || { print -u2 -- "layout.sh: LEAD_AGENT must be claude to load lead.md"; exit 1; }
 h() { python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin)
@@ -24,7 +24,7 @@ try:
 except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
 LEAD=$(orca terminal create --worktree "path:$WT" --title "$TITLE" \
-  --command "$LEAD_CMD --append-system-prompt-file ${(q)FLOW}/coordinator.md" --json | h)
+  --command "$LEAD_CMD --append-system-prompt-file ${(q)HOME}/.agents/mergecraft/lead.md" --json | h)
 B1=$(orca terminal split --terminal "$LEAD" --direction vertical \
   --command "$BUILDER_CMD" --json | h)
 TR=$(orca terminal split --terminal "$LEAD" --direction horizontal \

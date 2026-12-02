@@ -2,21 +2,21 @@
 
 Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): Claude plans and coordinates, Codex builds, a fresh Claude session reviews. Hand-offs go through files in `.flow/` in each worktree.
 
-- **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`mergecraft/coordinator.md`](mergecraft/coordinator.md).
+- **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`agents/mergecraft/lead.md`](agents/mergecraft/lead.md).
 - **Builder** (Codex): builds, runs Verify, commits logical changes. Rules: [`agents/mergecraft/builder.md`](agents/mergecraft/builder.md).
 - **Reviewer** (fresh Claude): reviews the diff, reuses valid Builder evidence and runs risk-focused checks with `scoped-verify`. Rules: [`agents/mergecraft/reviewer.md`](agents/mergecraft/reviewer.md).
 - **Commit policy** (all roles): [`agents/mergecraft/commit-policy.md`](agents/mergecraft/commit-policy.md).
 
-Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `coordinator.md` § Choose the review path. The Lead keeps private notes outside every repo: a cross-repo lessons file (`~/.agents/mergecraft-lessons.md`) and one profile per repo with its environment, Verify and Scoped checks (`~/.agents/mergecraft-repos/<repo folder name>.md`, from `agents/mergecraft/repo-profile.template.md`); see `coordinator.md` § Plan and § Lessons. It also orders `.flow/pr.md` for review (§ Finish after PASS).
+Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `lead.md` § Choose the review path. The Lead keeps private notes outside every repo: a cross-repo lessons file (`~/.agents/mergecraft-lessons.md`) and one profile per repo with its environment, Verify and Scoped checks (`~/.agents/mergecraft-repos/<repo folder name>.md`, from `agents/mergecraft/repo-profile.template.md`); see `lead.md` § Plan and § Lessons. It also orders `.flow/pr.md` for review (§ Finish after PASS).
 
-`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role files are read only by sessions that play a Mergecraft role. Each rule lives in one file; `verify_mergecraft.py` fails if a moved rule is copied into another.
+`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role file of role `<role>` is `~/.agents/mergecraft/<role>.md`, read only by sessions that play that role. Each rule lives in one file; `verify_mergecraft.py` fails if a moved rule is copied into another.
 
 ## Layout
 | Path | Installs to |
 |---|---|
-| `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker, `models.conf`) |
+| `mergecraft/` | `~/.orca/mergecraft/` (layouts, review request template, tracker, `models.conf`) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan, review and repo-profile templates, `builder.md`, `reviewer.md`, `commit-policy.md`) |
+| `agents/mergecraft/` | `~/.agents/mergecraft/` (role files `<role>.md`, plan, review and repo-profile templates, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
 

@@ -23,13 +23,13 @@ Mở Mergecraft cho một worktree bất kỳ đã có trong Orca:
 ~/.orca/mergecraft/layout.sh /đường/dẫn/worktree "Tên riêng"
 ```
 
-Mặc định mở **một tab: Lead bên trái, Builder Codex bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; hướng dẫn điều phối (`coordinator.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
+Mặc định mở **một tab: Lead bên trái, Builder Codex bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; luật của Lead (`~/.agents/mergecraft/lead.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
 
 Bạn giao việc → Lead lập plan → giao việc vào pane Builder có sẵn trong cùng tab → nhận kết quả/kiểm tra → **hỏi bạn trước khi tạo Reviewer** (hoặc Lead tự review nếu thay đổi nhỏ, ít rủi ro). Không push/merge nếu bạn chưa giao. Tài khoản Codex và Claude do bạn tự chọn/chuyển trong Orca; Mergecraft không chọn tài khoản. Chạy script cần zsh, python3, Orca, Claude và Codex đã được thiết lập/đăng nhập.
 
 Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file này không chép lại:
 
-- Lead: `~/.orca/mergecraft/coordinator.md` (cách chọn Lead review hay Reviewer riêng, file lessons, hồ sơ repo trong `~/.agents/mergecraft-repos/`, `.flow/pr.md`).
+- Lead: `~/.agents/mergecraft/lead.md` (cách chọn Lead review hay Reviewer riêng, file lessons, hồ sơ repo trong `~/.agents/mergecraft-repos/`, `.flow/pr.md`).
 - Builder: `~/.agents/mergecraft/builder.md`.
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
 - Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
@@ -47,7 +47,7 @@ Sau khi đồng ý review, có thể mở Reviewer thủ công bằng round ho�
 ~/.orca/mergecraft/review.sh /đường/dẫn/worktree .flow/task/review-request-r2.md
 ```
 
-Không còn tự chọn request mới nhất khi thiếu đối số. Helper thủ công không tự báo kết quả về Lead; cách điều phối trong `coordinator.md` dùng cơ chế nhận kết quả của Orca. Hướng dẫn agent yêu cầu hỏi trước, nhưng helper không tự xác minh đối thoại hoặc cưỡng chế consent bằng chương trình.
+Không còn tự chọn request mới nhất khi thiếu đối số. Helper thủ công không tự báo kết quả về Lead; cách điều phối trong `lead.md` dùng cơ chế nhận kết quả của Orca. Hướng dẫn agent yêu cầu hỏi trước, nhưng helper không tự xác minh đối thoại hoặc cưỡng chế consent bằng chương trình.
 
 Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n layout.sh manual-layout.sh review.sh track.sh`. Lệnh `zsh -n` cần chạy riêng từng file để kiểm tra đủ cả bốn script. Kiểm tra dùng executable stub ở ranh giới Orca, không gọi AI hoặc mở UI thật. Kiểm tra không chứng minh callback, tài khoản đăng nhập, model thực tế hay toàn bộ vòng build/review hoạt động. Chưa có số đo tiết kiệm token.
 

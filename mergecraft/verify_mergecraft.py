@@ -90,7 +90,7 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert value(splits[1], '--terminal') == 'term_1'
         assert value(splits[1], '--direction') == 'horizontal'
         commands = execute_commands(calls)
-        assert commands[0] == [*claude_flags('LEAD'), '--append-system-prompt-file', str(flow / 'coordinator.md')], commands
+        assert commands[0] == [*claude_flags('LEAD'), '--append-system-prompt-file', str(home / '.agents/mergecraft/lead.md')], commands
         assert commands[1:] == [codex_flags('BUILDER'), [str(worktree)]], commands
         assert 'builder=term_2' in result.stdout, result.stdout
         assert not (worktree / 'INJECTED').exists()
@@ -269,8 +269,8 @@ agents = (REPO / 'agents/AGENTS.md').read_text()
 for section in ['# Verification', '# Skills', '# Mergecraft']:
     assert section in agents, section
 assert not re.search(r'^## (Lead|Builder|Reviewer|Commit policy)', agents, re.M), 'role rules back in AGENTS.md'
-for ref in ['~/.orca/mergecraft/coordinator.md', '~/.agents/mergecraft/builder.md', '~/.agents/mergecraft/reviewer.md']:
-    assert ref in agents, ref
+assert '`~/.agents/mergecraft/<role>.md`' in agents, 'role-file convention missing from AGENTS.md'
+assert not re.search(r'mergecraft/[\w.-]+\.md', agents), 'AGENTS.md lists role files instead of the convention'
 docs = [REPO / 'README.md', *sorted((REPO / 'agents').rglob('*.md')), *sorted(ROOT.glob('*.md'))]
 texts = {d.relative_to(REPO).as_posix(): d.read_text() for d in docs}
 installed = {'~/.agents/mergecraft/': REPO / 'agents/mergecraft', '~/.orca/mergecraft/': ROOT}
@@ -279,19 +279,19 @@ for name, text in texts.items():
         assert (installed[prefix] / name_ref).exists(), (name, prefix + name_ref)
 template_lines = [l for l in texts['mergecraft/review-request.template.md'].splitlines() if l and not l.startswith('#')]
 assert template_lines[0].startswith('Read `~/.agents/mergecraft/reviewer.md` before anything else.'), template_lines[0]
-assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else."' in texts['mergecraft/coordinator.md']
+assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else."' in texts['agents/mergecraft/lead.md']
 for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
     found = [n for n, t in texts.items() if phrase in t.lower()]
     assert len(found) == 1, (phrase, found)
 for field in ['Diff base:', 'Reviewed SHA:', 'Blocking findings:', 'Reused Builder evidence:', 'Run by reviewer:']:
     found = [n for n, t in texts.items() if field in t]
     assert found == ['agents/mergecraft/review.template.md'], ('review format outside its template', field, found)
-assert '~/.agents/mergecraft/repo-profile.template.md' in texts['mergecraft/coordinator.md']
+assert '~/.agents/mergecraft/repo-profile.template.md' in texts['agents/mergecraft/lead.md']
 for heading in ['## Environment', '## Verify', '## Scoped checks', '## Pitfalls']:
     assert heading in texts['agents/mergecraft/repo-profile.template.md'], heading
-for role in ['agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
+for role in ['agents/mergecraft/reviewer.md', 'agents/mergecraft/lead.md']:
     assert '~/.agents/mergecraft/review.template.md' in texts[role], role
-for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
+for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'agents/mergecraft/lead.md']:
     assert 'mergecraft set-status' in texts[role], role
 hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|review-pass|changes)', t)]
 assert not hand_set, ('status set by hand instead of mergecraft set-status', hand_set)
@@ -303,7 +303,7 @@ for name, text in {**texts, **code}.items():
     for model_id in {real['LEAD_MODEL'], real['REVIEWER_MODEL'], real['BUILDER_MODEL']}:
         assert model_id not in text, ('model id outside models.conf', name, model_id)
     assert not re.search(r'(?i)\bopus\b|gpt-\d|(--effort |reasoning_effort=)(minimal|low|medium|high|xhigh|max)\b', text), ('model/effort outside models.conf', name)
-lead = texts['mergecraft/coordinator.md']
+lead = texts['agents/mergecraft/lead.md']
 assert '~/.orca/mergecraft/models.conf' in lead
 for flags in ['worker-start $(mergecraft model reviewer --for worker-start)', 'worker-start $(mergecraft model builder --for worker-start)',
               '--command "$(mergecraft model builder)"']:
