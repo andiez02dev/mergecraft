@@ -1,22 +1,54 @@
 #!/bin/zsh
 # Tracker: worktrees, branch state, plan.md presence. Refresh every 15s.
 REPO="${1:-$PWD}"
+
+bold='' dim='' green='' yellow='' cyan='' red='' reset=''
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+  bold=$'\e[1m' dim=$'\e[2m' green=$'\e[32m' yellow=$'\e[33m'
+  cyan=$'\e[36m' red=$'\e[31m' reset=$'\e[0m'
+fi
+
 while true; do
   out=$(
-    echo "Mergecraft · $(basename $REPO) · $(date +%H:%M:%S)"
-    echo "────────────────────────────────────────"
-    git -C "$REPO" worktree list --porcelain | awk '/^worktree /{print $2}' | while read wt; do
+    printf '%sMergecraft%s · %s\n' "$bold" "$reset" "$(basename "$REPO")"
+    printf '%sUpdated %s%s\n' "$dim" "$(date +%H:%M:%S)" "$reset"
+    printf '\n'
+    git -C "$REPO" worktree list --porcelain | while IFS= read -r entry; do
+      [[ "$entry" == 'worktree '* ]] || continue
+      wt=${entry#worktree }
       br=$(git -C "$wt" branch --show-current 2>/dev/null)
-      dirty=$(git -C "$wt" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
       base=$(awk -F': *' '/^Base branch:/{print $2;exit}' "$wt/.flow/plan.md" 2>/dev/null)
       [ -n "$base" ] || base=$(git -C "$wt" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
-      ab=$(git -C "$wt" rev-list --left-right --count "origin/${base:-main}...HEAD" 2>/dev/null | awk '{print "↓"$1" ↑"$2}')
-      last=$(git -C "$wt" log -1 --format='%cr · %s' 2>/dev/null | cut -c1-60)
-      if [ -f "$wt/.flow/plan.md" ]; then plan=$(awk -F': *' '/^Status:/{print "["$2"]";exit}' "$wt/.flow/plan.md"); else plan="[no plan]"; fi
-      [ -f "$wt/.flow/review.md" ] && plan="$plan $(awk -F': *' '/^Verdict:/{print "review:"$2;exit}' "$wt/.flow/review.md")"
-      printf "● %-34s %s  %s files  %s\n    %s\n" "${br:-detached}" "$ab" "$dirty" "$plan" "$last"
+      base=${base:-main}
+      ahead=$(git -C "$wt" rev-list --count "origin/$base..HEAD" 2>/dev/null)
+      plan=$(awk -F': *' '/^Status:/{print $2;exit}' "$wt/.flow/plan.md" 2>/dev/null)
+      plan=${plan:-no plan}
+      review=$(awk -F': *' '/^Verdict:/{print $2;exit}' "$wt/.flow/review.md" 2>/dev/null)
+      tone=$cyan
+      case "$plan" in
+        review-pass|built) tone=$green ;;
+        changes) tone=$red ;;
+        'no plan') tone=$dim ;;
+      esac
+      printf '• %s%s%s' "$bold" "$(basename "$wt")" "$reset"
+      if [[ -n "$br" ]]; then
+        printf ' · %s%s%s\n' "$cyan" "$br" "$reset"
+      else
+        printf ' · %sdetached HEAD%s · %s\n' "$yellow" "$reset" "$(git -C "$wt" rev-parse --short HEAD 2>/dev/null)"
+      fi
+      printf '  %s%s%s' "$tone" "$plan" "$reset"
+      if [[ -n "$review" ]]; then
+        tone=$yellow
+        [[ "$review" == PASS ]] && tone=$green
+        [[ "$review" == CHANGES ]] && tone=$red
+        printf ' · Review %s%s%s' "$tone" "$review" "$reset"
+      fi
+      printf ' · %s commits' "${ahead:-unavailable}"
+      [[ "$base" != main ]] && printf ' · vs origin/%s' "$base"
+      printf '\n\n'
     done
   )
-  clear; print -r -- "$out"
+  [[ -t 1 ]] && clear
+  print -r -- "$out"
   sleep 15
 done
