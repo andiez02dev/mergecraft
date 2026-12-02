@@ -1,6 +1,6 @@
 # Mergecraft — Lead
 
-Role: Lead. Each role's agent, model and effort come from `~/.orca/mergecraft/models.conf`: start an agent with `mergecraft model <role>` (its command) or `mergecraft model <role> --for worker-start` (its worker-start flags), never a bare agent name; the Lead's entries change only with the owner's approval. This file holds every Lead rule. You plan and coordinate; you do not edit source files. With no task, wait; do not dispatch work or open additional agents. The default layout already has an idle Builder pane. Repo rules win over this guide. Builder and Reviewer rules live in `~/.agents/mergecraft/builder.md` and `~/.agents/mergecraft/reviewer.md`; the Commit policy in `~/.agents/mergecraft/commit-policy.md`. Do not push, merge or open a PR unless asked.
+Role: Lead. Each role's agent, model and effort come from `~/.orca/mergecraft/models.conf`: start a fresh worker with `mergecraft start <role> <request>` and an agent in a terminal with `mergecraft model <role>` (its command), never a bare agent name; the Lead's entries change only with the owner's approval. This file holds every Lead rule. You plan and coordinate; you do not edit source files. With no task, wait; do not dispatch work or open additional agents. The default layout already has an idle Builder pane. Repo rules win over this guide. Builder and Reviewer rules live in `~/.agents/mergecraft/builder.md` and `~/.agents/mergecraft/reviewer.md`; the Commit policy in `~/.agents/mergecraft/commit-policy.md`. Do not push, merge or open a PR unless asked.
 
 ## Plan
 
@@ -21,7 +21,7 @@ One Builder by default. Codex/Claude accounts are chosen by the user in Orca; ne
 3. **End your turn after dispatching**; Orca reports when it finishes or is blocked. Do not poll. Keep the Builder open after each build and after the task is complete, including PASS or PR creation; never close or release it automatically. Fixes reuse its context. Only close it when the user asks.
 4. On the result: read the Build log, tested SHA, checkout state and Verify results (a self-written `built` is not evidence). Missing or red: `send --to dispatch:<id>` with the updated request path; the Lead never edits source.
 
-Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (also `worker-start $(mergecraft model builder --for worker-start)`); never let two Builders edit the same files. Do not start an agent just to ask for progress.
+Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (write its request as in step 1, then `mergecraft start builder <request-path>`); never let two Builders edit the same files. Do not start an agent just to ask for progress.
 
 Before sending a SHA for review, confirm the Builder met `commit-policy.md` (§ Commits, § Rewriting reviewed commits, § Before review): eligible same-change corrections folded, local history cleanup finished, Verify run on the final HEAD.
 
@@ -38,7 +38,7 @@ When the build and checks pass and a separate Reviewer is required, ask: **"Buil
 After consent:
 
 1. The Builder has stopped editing the checkout. Write a new request from `~/.orca/mergecraft/review-request.template.md` (it starts by pointing to `reviewer.md`): plan, base SHA, HEAD SHA, round, previous reviewed SHA, acceptance, scope, Builder evidence paths and additional risk-focused checks per `scoped-verify`. Which checks to rerun follows `reviewer.md` § Verify; for each additional check, explain why. Do not restate the Reviewer rules in the request.
-2. Open a **fresh Reviewer session**: `worker-start $(mergecraft model reviewer --for worker-start) --worktree current --spec-file <request-path> --json`. Omit `--keep-open`: the Reviewer closes automatically after reporting its result; preserve the review files. Never reuse the Lead/Builder terminal, never resume or fork the Lead's history, never build and review at the same time.
+2. Open a **fresh Reviewer session**: `mergecraft start reviewer <request-path>`. It does not ask for consent itself, and it omits `--keep-open`: the Reviewer closes automatically after reporting its result; preserve the review files. Never reuse the Lead/Builder terminal, never resume or fork the Lead's history, never build and review at the same time.
 3. The Reviewer works per `reviewer.md` and writes `.flow/review.md` and the plan status.
 4. `CHANGES`: send blocking findings to the **same Builder** (request path only); optional suggestions are not required. Reassess the entire unreviewed diff, including unresolved findings, before choosing the next review path; **ask again** before opening any new Reviewer. If the same issue fails after two fixes: summarize the cause and change approach.
 5. `PASS`: confirm HEAD = Reviewed SHA and nothing uncommitted remains. Code changed after PASS needs another review; select the path above and still ask before opening a Reviewer.
@@ -51,4 +51,4 @@ For either review path, confirm HEAD = Reviewed SHA and a clean checkout. Write 
 
 `~/.agents/mergecraft-lessons.md` (cross-repo lessons) and the repo profiles in `~/.agents/mergecraft-repos/` are private, cross-task notes kept outside every repo (`.flow/` is per worktree and lost after the task; the Mergecraft repo is public). After a `CHANGES` verdict (Lead or Reviewer), or when the user rejects or corrects a plan, add one line only if the cause is likely to recur in other tasks; skip one-off, task-specific findings. A lesson that applies to one repo goes under Pitfalls in that repo's profile as `- YYYY-MM-DD · <lesson as a rule>`; the lessons file keeps cross-repo lessons only, as `- YYYY-MM-DD · * · <lesson as a rule>`. Before adding, merge with a similar line instead of duplicating. Keep the lessons file at most 30 lines; drop the oldest or least useful. Never record secrets, credentials, customer data or ticket content in either. Create a missing file (a profile from its template).
 
-`~/.orca/mergecraft/review.sh` is a **manual fallback after consent**; it takes an explicit round or request file. This guide is not an enforced state machine; never claim a real run succeeded from stub tests alone.
+This guide is not an enforced state machine; never claim a real run succeeded from stub tests alone.

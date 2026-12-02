@@ -7,7 +7,7 @@ mergecraft new FNX-60-ten-task [-b base] [-r repo]   # tạo worktree; Lead trá
 mergecraft open [worktree]                           # mở Mergecraft; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
 mergecraft manual [worktree]                         # bố cục 4 pane
 mergecraft track [worktree]                          # tracker ngay trong terminal này
-mergecraft review <worktree> <round|request.md>      # mở Reviewer, chỉ sau khi bạn đồng ý
+mergecraft start <role> <request.md> [worktree]      # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý
 mergecraft ls [-r repo]                              # liệt kê worktree
 mergecraft set-status <status> [worktree]            # đổi dòng Status trong plan; từ chối bước chuyển không hợp lệ (không có status: in bảng)
 mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò, lấy từ models.conf
@@ -40,17 +40,10 @@ Bố cục thủ công 4 pane cũ:
 ~/.orca/mergecraft/manual-layout.sh /đường/dẫn/worktree
 ```
 
-Sau khi đồng ý review, có thể mở Reviewer thủ công bằng round hoặc file request chính xác:
+Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. Dòng đầu của file request phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
 
-```sh
-~/.orca/mergecraft/review.sh /đường/dẫn/worktree 1
-~/.orca/mergecraft/review.sh /đường/dẫn/worktree .flow/task/review-request-r2.md
-```
-
-Không còn tự chọn request mới nhất khi thiếu đối số. Helper thủ công không tự báo kết quả về Lead; cách điều phối trong `lead.md` dùng cơ chế nhận kết quả của Orca. Hướng dẫn agent yêu cầu hỏi trước, nhưng helper không tự xác minh đối thoại hoặc cưỡng chế consent bằng chương trình.
-
-Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n layout.sh manual-layout.sh review.sh track.sh`. Lệnh `zsh -n` cần chạy riêng từng file để kiểm tra đủ cả bốn script. Kiểm tra dùng executable stub ở ranh giới Orca, không gọi AI hoặc mở UI thật. Kiểm tra không chứng minh callback, tài khoản đăng nhập, model thực tế hay toàn bộ vòng build/review hoạt động. Chưa có số đo tiết kiệm token.
+Trong worktree triển khai, chạy `python3 verify_mergecraft.py` và `zsh -n` cho từng file `layout.sh`, `manual-layout.sh`, `track.sh`, `../bin/mergecraft` (chạy riêng từng file mới kiểm tra đủ). Kiểm tra dùng executable stub ở ranh giới Orca, không gọi AI hoặc mở UI thật. Kiểm tra không chứng minh callback, tài khoản đăng nhập, model thực tế hay toàn bộ vòng build/review hoạt động. Chưa có số đo tiết kiệm token.
 
 ## Khôi phục
 
-Bản gốc và manifest nằm trong `.flow/live-backup` của worktree triển khai; đường dẫn chính xác được ghi trong `.flow/build-result.md`. Trước khôi phục, so manifest với file đang cài để tránh ghi đè chỉnh sửa mới của bạn. Khôi phục `layout.sh` và `review.sh` từ backup, giữ quyền executable. Các file mới chỉ xóa khi bạn muốn; `track.sh` và `codex2` không bị thay đổi. Không ghi đè terminal đang chạy: thay đổi có hiệu lực khi mở Mergecraft mới.
+Bản gốc và manifest nằm trong `.flow/live-backup` của worktree triển khai; đường dẫn chính xác được ghi trong `.flow/build-result.md`. Trước khôi phục, so manifest với file đang cài để tránh ghi đè chỉnh sửa mới của bạn. Khôi phục `layout.sh` từ backup, giữ quyền executable. Các file mới chỉ xóa khi bạn muốn; `track.sh` và `codex2` không bị thay đổi. Không ghi đè terminal đang chạy: thay đổi có hiệu lực khi mở Mergecraft mới.

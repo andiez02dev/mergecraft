@@ -4,10 +4,28 @@ import json
 import os
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent
+
+
+def roles_and_skills(repo):
+    """Extension contract: models.conf roles match the role files."""
+    keys = re.findall(r'^([A-Z][A-Z0-9_]*)_(AGENT|MODEL|EFFORT)=\S', (repo / 'mergecraft/models.conf').read_text(), re.M)
+    roles = {r.lower() for r, _ in keys}
+    for role in roles:
+        assert sorted(k for r, k in keys if r.lower() == role) == ['AGENT', 'EFFORT', 'MODEL'], ('incomplete models.conf role', role)
+    # A role file opens with `# Mergecraft — <Role>`, <Role> being its file name; templates and
+    # files shared by every role (commit-policy.md) do not.
+    files = {p.stem for p in (repo / 'agents/mergecraft').glob('*.md')
+             if re.match(rf'# Mergecraft — {re.escape(p.stem)}\b', p.read_text(), re.I)}
+    assert roles == files, ('models.conf roles != role files (agents/mergecraft/<role>.md opening "# Mergecraft — <Role>")',
+                            sorted(roles), sorted(files))
+    return roles
+
 STUB = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 log = pathlib.Path(os.environ['MERGECRAFT_CALL_LOG'])
@@ -119,33 +137,8 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
     write_models()
     print('PASS: launchers follow <ROLE>_AGENT; unknown agent or non-Claude Lead stops before any Orca call')
 
-    (worktree / '.flow/nested').mkdir(parents=True)
-    numeric = worktree / '.flow/review-request-r1.md'
-    numeric.write_text('Review this commit.')
-    nested = worktree / ".flow/nested/request ' $UNSET `touch INJECTED`.md"
-    nested.write_text('Review this commit.')
-    for request, expected in [('1', numeric), (str(nested.relative_to(worktree)), nested), (str(nested), nested)]:
-        result, calls = run('review.sh', [str(worktree), request])
-        assert result.returncode == 0, result.stderr
-        assert len(calls) == 1 and calls[0][:2] == ['terminal', 'create'], calls
-        commands = execute_commands(calls)
-        assert len(commands) == 1 and commands[0][:4] == claude_flags('REVIEWER') and len(commands[0]) == 5, commands
-        assert commands[0][4].startswith('Role: Reviewer.') and str(expected) in commands[0][4], commands
-        assert not (worktree / 'INJECTED').exists()
-    print('PASS: explicit numeric/nested/absolute review request, fresh Claude with models.conf flags, safe quoting')
-
-    for args in [[str(worktree)], [str(worktree), '99'], [str(worktree), '.flow/no.md']]:
-        result, calls = run('review.sh', args)
-        assert result.returncode != 0 and not calls, (args, result, calls)
-    write_models(REVIEWER='vim')
-    result, calls = run('review.sh', [str(worktree), '1'])
-    assert result.returncode != 0 and not calls and 'unknown agent' in result.stderr, (result, calls)
-    write_models()
-    print('PASS: reviewer refuses missing arguments, request or agent before launching')
-
     for script, args, stages in [('layout.sh', [str(worktree)], [1, 2, 3, 4, 5, 6]),
-                                  ('manual-layout.sh', [str(worktree)], [1, 2, 3, 4, 5]),
-                                  ('review.sh', [str(worktree), '1'], [1])]:
+                                  ('manual-layout.sh', [str(worktree)], [1, 2, 3, 4, 5])]:
         for stage in stages:
             modes = ['exit', 'bad-json', 'no-handle', 'refused'] if stage < (4 if script == 'layout.sh' else 5) else ['exit']
             for mode in modes:
@@ -170,6 +163,7 @@ import json, os, sys
 with open(os.environ['MERGECRAFT_CALL_LOG'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + chr(10))
 if sys.argv[1:3] == ['worktree', 'list']: print(os.environ['MERGECRAFT_LISTING'])
 elif sys.argv[1:3] == ['worktree', 'create']: print(json.dumps({'ok': True, 'result': {'worktree': {'path': os.environ['MERGECRAFT_NEW_PATH']}}}))
+elif sys.argv[1:3] == ['orchestration', 'worker-start']: print(json.dumps({'ok': True, 'result': {}}))
 else: sys.exit(9)
 ''')
     for name in ['layout.sh', 'manual-layout.sh']:
@@ -177,10 +171,10 @@ else: sys.exit(9)
         (flow / name).chmod(0o755)
     fenv = dict(env, MERGECRAFT_LISTING=json.dumps(listing), MERGECRAFT_NEW_PATH=str(wt_path))
 
-    def mergecraft_cmd(args, cwd):
+    def mergecraft_cmd(args, cwd, repo=REPO, home=home):
         log.unlink(missing_ok=True)
         command_log.unlink(missing_ok=True)
-        r = subprocess.run(['zsh', str(ROOT.parent / 'bin/mergecraft'), *args], cwd=cwd, env=fenv,
+        r = subprocess.run(['zsh', str(repo / 'bin/mergecraft'), *args], cwd=cwd, env=dict(fenv, HOME=str(home)),
                            capture_output=True, text=True)
         calls = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
         ran = [json.loads(l) for l in command_log.read_text().splitlines()] if command_log.exists() else []
@@ -256,15 +250,78 @@ else: sys.exit(9)
         assert r.returncode != 0 and not r.stdout, (bad, r.stdout)
     assert 'unknown role' in model('boss').stderr
     real = dict(l.split('=', 1) for l in (ROOT / 'models.conf').read_text().splitlines() if l and not l.startswith('#'))
-    assert sorted(real) == sorted(f'{r}_{k}' for r in MODELS for k in ('AGENT', 'MODEL', 'EFFORT')) and all(real.values()), real
+    real_roles = roles_and_skills(REPO)
     (flow / 'models.conf').write_text((ROOT / 'models.conf').read_text())
-    for R in MODELS:
-        r = model(R.lower())
-        assert r.returncode == 0 and r.stdout.split()[0] == real[R + '_AGENT'], (R, r.stdout, r.stderr)
+    for role in real_roles:
+        r = model(role)
+        assert r.returncode == 0 and r.stdout.split()[0] == real[role.upper() + '_AGENT'], (role, r.stdout, r.stderr)
     print('PASS: mergecraft model looks roles up by name, maps each agent through its adapter, refuses unknown roles/agents')
 
+    # mergecraft start: one launcher for every role, flags from models.conf, request points to the role file first.
+    write_models()
+    (home / '.agents').mkdir()
+    (home / '.agents/mergecraft').symlink_to(REPO / 'agents/mergecraft')
+    req = wt_path / ".flow/request ' $UNSET `touch INJECTED`.md"
+    head = lambda role: f'Read `~/.agents/mergecraft/{role}.md` before anything else.\n\nRole: {role}\n'
+    for role, agent in [('reviewer', 'claude'), ('builder', 'codex')]:
+        req.write_text(head(role))
+        for extra, sel in [([], 'current'), ([str(wt_path)], 'path:' + str(wt_path)), (['id:wt-1'], 'id:wt-1')]:
+            r, calls, _ = mergecraft_cmd(['start', role, str(req), *extra], sandbox)
+            assert r.returncode == 0, r.stderr
+            assert calls == [['orchestration', 'worker-start', '--agent', agent, *claude_flags(role.upper()),
+                              '--worktree', sel, '--spec-file', str(req), '--json']], calls
+    r, calls, _ = mergecraft_cmd(['start', 'builder', '.flow/' + req.name], wt_path)
+    assert r.returncode == 0 and value(calls[0], '--spec-file') == str(req), (r.stderr, calls)
+    req.write_text('Read ~/.agents/mergecraft/reviewer.md before anything else.\n')   # backticks optional
+    r, calls, _ = mergecraft_cmd(['start', 'reviewer', str(req)], sandbox)
+    assert r.returncode == 0 and len(calls) == 1, (r.stderr, calls)
+    for text, args in [(head('reviewer'), ['builder', str(req)]),              # another role's request
+                       ('# Review request\n\n' + head('reviewer'), ['reviewer', str(req)]),   # not the first line
+                       ('Review this commit.\n', ['reviewer', str(req)]),
+                       (head('reviewer'), ['boss', str(req)]),                 # unknown role
+                       (head('reviewer'), ['reviewer', str(wt_path / '.flow/no.md')]),
+                       (head('reviewer'), ['reviewer']),
+                       (head('reviewer'), ['reviewer', str(req), 'current', 'x'])]:
+        req.write_text(text)
+        r, calls, _ = mergecraft_cmd(['start', *args], sandbox)
+        assert r.returncode != 0 and not calls and not r.stdout, (text, args, r.stderr, calls)
+    assert 'unknown role' in mergecraft_cmd(['start', 'boss', str(req)], sandbox)[0].stderr
+    write_models(REVIEWER='vim')
+    r, calls, _ = mergecraft_cmd(['start', 'reviewer', str(req)], sandbox)
+    assert r.returncode != 0 and not calls and 'unknown agent' in r.stderr, (r.stderr, calls)
+    write_models()
+    assert not (wt_path / 'INJECTED').exists() and not (sandbox / 'INJECTED').exists()
+    print('PASS: mergecraft start passes the role flags and request, refuses unknown roles and requests not opening with the role file')
+
+    # Extension: a new role is its role file plus three models.conf lines; no other file changes.
+    copy, home2 = sandbox / 'copy', sandbox / 'home2'
+    for d in ['bin', 'mergecraft', 'agents', 'skills']:
+        shutil.copytree(REPO / d, copy / d, symlinks=True)
+    (home2 / '.orca').mkdir(parents=True)
+    (home2 / '.agents').mkdir()
+    (home2 / '.orca/mergecraft').symlink_to(copy / 'mergecraft')
+    (home2 / '.agents/mergecraft').symlink_to(copy / 'agents/mergecraft')
+    (copy / 'agents/mergecraft/tester.md').write_text('# Mergecraft — Tester\n\nTest the change.\n')
+    with (copy / 'mergecraft/models.conf').open('a') as f:
+        f.write('TESTER_AGENT=codex\nTESTER_MODEL=t-test\nTESTER_EFFORT=e-test\n')
+    assert roles_and_skills(copy) == roles_and_skills(REPO) | {'tester'}
+    r, calls, _ = mergecraft_cmd(['model', 'tester'], sandbox, copy, home2)
+    assert r.returncode == 0 and r.stdout.split() == ['codex', '-m', 't-test', '-c', 'model_reasoning_effort=e-test'], (r.stdout, r.stderr)
+    req.write_text(head('tester'))
+    r, calls, _ = mergecraft_cmd(['start', 'tester', str(req)], sandbox, copy, home2)
+    assert r.returncode == 0 and calls == [['orchestration', 'worker-start', '--agent', 'codex', '--model', 't-test',
+                                            '--effort', 'e-test', '--worktree', 'current', '--spec-file', str(req), '--json']], (r.stderr, calls)
+    (copy / 'agents/mergecraft/tester.md').unlink()
+    r, calls, _ = mergecraft_cmd(['start', 'tester', str(req)], sandbox, copy, home2)
+    assert r.returncode != 0 and not calls and 'role file' in r.stderr, (r.stderr, calls)
+    try:
+        roles_and_skills(copy)
+        raise SystemExit('FAIL: a models.conf role without a role file passed the extension check')
+    except AssertionError:
+        pass
+    print('PASS: a new role (role file + three models.conf lines) works with mergecraft model/start; a missing role file is caught')
+
 # Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
-REPO = ROOT.parent
 agents = (REPO / 'agents/AGENTS.md').read_text()
 for section in ['# Verification', '# Skills', '# Mergecraft']:
     assert section in agents, section
@@ -300,15 +357,15 @@ print('PASS: AGENTS.md points to role files, hand-offs start with them, each mov
 # Models: only models.conf names a role's model or effort; every agent the Lead starts takes the helper's flags.
 code = {p.relative_to(REPO).as_posix(): p.read_text() for p in [REPO / 'bin/mergecraft', *sorted(ROOT.glob('*.sh'))]}
 for name, text in {**texts, **code}.items():
-    for model_id in {real['LEAD_MODEL'], real['REVIEWER_MODEL'], real['BUILDER_MODEL']}:
+    for model_id in {v for k, v in real.items() if k.endswith('_MODEL')}:
         assert model_id not in text, ('model id outside models.conf', name, model_id)
     assert not re.search(r'(?i)\bopus\b|gpt-\d|(--effort |reasoning_effort=)(minimal|low|medium|high|xhigh|max)\b', text), ('model/effort outside models.conf', name)
 lead = texts['agents/mergecraft/lead.md']
 assert '~/.orca/mergecraft/models.conf' in lead
-for flags in ['worker-start $(mergecraft model reviewer --for worker-start)', 'worker-start $(mergecraft model builder --for worker-start)',
+for flags in ['mergecraft start reviewer <request-path>', 'mergecraft start builder <request-path>',
               '--command "$(mergecraft model builder)"']:
     assert flags in lead, flags
 assert not re.search(r'--agent \w|--command "?(claude|codex)\b', lead), 'agent started without models.conf'
 for name, text in code.items():
     assert not re.search(r'--command "?(claude|codex)\b', text), ('launcher hard-codes an agent', name)
-print('PASS: role models and efforts live only in models.conf; the Lead starts agents with mergecraft model flags')
+print('PASS: role models and efforts live only in models.conf; the Lead starts agents with mergecraft start/model')

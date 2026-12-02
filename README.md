@@ -34,13 +34,13 @@ mergecraft new FNX-60-some-task [-b base] [-r repo]   # create a worktree; Lead 
 mergecraft open [worktree]                            # open Mergecraft; worktree = name from `mergecraft ls` or path, default cwd
 mergecraft manual [worktree]                          # 4-pane manual layout
 mergecraft track [worktree]                           # tracker in this terminal
-mergecraft review <worktree> <round|request.md>       # Reviewer, only after you approved the round
+mergecraft start <role> <request.md> [worktree]       # fresh worker for a role; the Reviewer only after you approved the round
 mergecraft ls [-r repo]                               # worktrees of the current repo (all repos outside one)
 mergecraft set-status <status> [worktree]             # change the plan's Status line; refuses moves the flow does not allow (no status: list them)
 mergecraft model <role> [--for cli|worker-start]      # a role's agent command or worker-start flags from models.conf
 mergecraft status                                     # install links
 ```
-The default opens one terminal tab: Lead on the left, an idle Codex Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer still opens a fresh session after your consent.
+The default opens one terminal tab: Lead on the left, an idle Codex Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer (and any second Builder) starts as a fresh worker with `mergecraft start`, the Reviewer only after your consent. The request's first line must be `Read ~/.agents/mergecraft/<role>.md before anything else.`
 
 Bundled skills: `scoped-verify`, `verification-before-completion`, `tdd`, `diagnosing-bugs`. `orchestration`/`orca-cli` come with Orca. Codex/Claude accounts are chosen by you in Orca; the flow never picks accounts. Repo rules always win over this flow.
 

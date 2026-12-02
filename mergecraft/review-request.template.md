@@ -1,6 +1,8 @@
+Read `~/.agents/mergecraft/reviewer.md` before anything else.
+
 # Review request — <task> — round <n>
 
-Read `~/.agents/mergecraft/reviewer.md` before anything else. Role: Reviewer (Claude, fresh session).
+Role: Reviewer (fresh session).
 
 Plan: <plan-path>
 Base SHA: <base-commit>

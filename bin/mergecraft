@@ -11,11 +11,12 @@ Usage: mergecraft <command> [args]
   open [worktree]                  open Mergecraft (Lead left, Builder right, tracker)
   manual [worktree]                open the 4-pane manual layout
   track [worktree]                 run the tracker in this terminal
-  review <worktree> <round|request.md>   open a Reviewer (only after you approved it)
+  start <role> <request> [worktree]   start a fresh worker for a role from its request file
+                                   (the Reviewer only after you approved the round)
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
   set-status <status> [worktree]   change the Status line of .flow/plan.md (no status: show allowed moves)
   model <role> [--for cli|worker-start]   print a role's agent command (cli, default) or
-                                   worker-start flags, from models.conf (lead, reviewer, builder)
+                                   worker-start flags, from models.conf (any role there)
   status                           check the Mergecraft install links
 
 <worktree> is a path, or a worktree name from `mergecraft ls`; omitted = current directory.
@@ -128,9 +129,19 @@ print(w["path"])')
     wt=$(resolve_wt "${1:-}")   # separate assignment so a failed lookup stops here
     case $cmd in open) exec "$FLOW/layout.sh" "$wt" ;; manual) exec "$FLOW/manual-layout.sh" "$wt" ;;
       track) exec "$FLOW/track.sh" "$wt" ;; esac ;;
-  review)
-    (( $# == 2 )) || die "usage: mergecraft review <worktree> <round|request.md>"
-    wt=$(resolve_wt "$1"); exec "$FLOW/review.sh" "$wt" "$2" ;;
+  start)
+    # Any role: flags from models.conf, rules from ~/.agents/mergecraft/<role>.md, which the
+    # request must point to on its first line. Asks nothing: the Lead gets consent first.
+    (( $# == 2 || $# == 3 )) || die "usage: mergecraft start <role> <request-file> [worktree]"
+    flags=$(role_cmd "$1" worker-start)   # separate assignment so an unknown role stops here
+    role=${(L)1}; req=${2:A}; sel=${3:-current}
+    [[ -f $HOME/.agents/mergecraft/$role.md ]] || die "no role file ~/.agents/mergecraft/$role.md"
+    [[ -f $req && -r $req ]] || die "no readable request: $2"
+    first=$(head -n 1 "$req" | tr -d '`\r')   # the path may be in backticks
+    want="Read ~/.agents/mergecraft/$role.md before anything else."
+    [[ $first == $want ]] || die "the first line of $2 must be: $want"
+    [[ -d $sel ]] && sel="path:${sel:A}"
+    exec orca orchestration worker-start ${(Q)${(z)flags}} --worktree "$sel" --spec-file "$req" --json ;;
   ls)
     repo=""; [[ ${1:-} == (-r|--repo) ]] && repo=${2:?}
     args=(worktree list --limit 1000)
