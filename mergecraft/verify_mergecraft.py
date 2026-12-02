@@ -2,6 +2,7 @@
 """Check the script → Orca boundary without opening UI or calling a model."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -172,3 +173,25 @@ else: sys.exit(9)
     r, calls, ran = mergecraft_cmd(['new', 'FNX-4'], sandbox)
     assert r.returncode != 0 and not calls and not ran, (r.stderr, calls)
     print('PASS: mergecraft open/new resolve worktree names and repos, refuse ambiguous or missing targets')
+
+# Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
+REPO = ROOT.parent
+agents = (REPO / 'agents/AGENTS.md').read_text()
+for section in ['# Verification', '# Skills', '# Mergecraft']:
+    assert section in agents, section
+assert not re.search(r'^## (Lead|Builder|Reviewer|Commit policy)', agents, re.M), 'role rules back in AGENTS.md'
+for ref in ['~/.orca/mergecraft/coordinator.md', '~/.agents/mergecraft/builder.md', '~/.agents/mergecraft/reviewer.md']:
+    assert ref in agents, ref
+docs = [REPO / 'README.md', *sorted((REPO / 'agents').rglob('*.md')), *sorted(ROOT.glob('*.md'))]
+texts = {d.relative_to(REPO).as_posix(): d.read_text() for d in docs}
+installed = {'~/.agents/mergecraft/': REPO / 'agents/mergecraft', '~/.orca/mergecraft/': ROOT}
+for name, text in texts.items():
+    for prefix, name_ref in re.findall(r'(~/\.agents/mergecraft/|~/\.orca/mergecraft/)([\w.-]+)', text):
+        assert (installed[prefix] / name_ref).exists(), (name, prefix + name_ref)
+template_lines = [l for l in texts['mergecraft/review-request.template.md'].splitlines() if l and not l.startswith('#')]
+assert template_lines[0].startswith('Read `~/.agents/mergecraft/reviewer.md` before anything else.'), template_lines[0]
+assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else."' in texts['mergecraft/coordinator.md']
+for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
+    found = [n for n, t in texts.items() if phrase in t.lower()]
+    assert len(found) == 1, (phrase, found)
+print('PASS: AGENTS.md points to role files, hand-offs start with them, each moved rule lives in one file')
