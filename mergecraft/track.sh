@@ -21,7 +21,7 @@ while true; do
       [ -n "$base" ] || base=$(git -C "$wt" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
       base=${base:-main}
       ahead=$(git -C "$wt" rev-list --count "origin/$base..HEAD" 2>/dev/null)
-      plan=$(awk -F': *' '/^Status:/{print $2;exit}' "$wt/.flow/plan.md" 2>/dev/null)
+      plan=$(awk -F': *' '/^## /{exit} /^Status:/{print $2;exit}' "$wt/.flow/plan.md" 2>/dev/null)
       plan=${plan:-no plan}
       review=$(awk -F': *' '/^Verdict:/{print $2;exit}' "$wt/.flow/review.md" 2>/dev/null)
       tone=$cyan

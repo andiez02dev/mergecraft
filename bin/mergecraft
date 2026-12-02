@@ -13,6 +13,7 @@ Usage: mergecraft <command> [args]
   track [worktree]                 run the tracker in this terminal
   review <worktree> <round|request.md>   open a Reviewer (only after you approved it)
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
+  set-status <status> [worktree]   change the Status line of .flow/plan.md (no status: show allowed moves)
   status                           check the Mergecraft install links
 
 <worktree> is a path, or a worktree name from `mergecraft ls`; omitted = current directory.
@@ -21,6 +22,17 @@ EOF
 }
 
 die() { print -u2 -- "mergecraft: $*"; exit 1; }
+
+# Allowed plan Status transitions. The only copy: role files point to `mergecraft set-status`.
+# A PASS goes back to building when code changes after it, so the new code is reviewed again;
+# built goes back to building when the Lead returns missing or red evidence to the same Builder.
+typeset -A NEXT=(
+  planned     building
+  changes     building
+  building    built
+  built       'review-pass changes building'
+  review-pass building
+)
 
 # Main checkout of the git repo containing $1 (works from linked worktrees too).
 main_repo() {
@@ -100,6 +112,25 @@ import json, sys
 for w in json.load(sys.stdin)["result"]["worktrees"]:
     br = (w.get("branch") or "").removeprefix("refs/heads/")
     print("%-34s %-40s %s" % (w.get("displayName") or "", br, w["path"]))' ;;
+  set-status)
+    if (( ! $# )); then
+      for k in planned changes building built review-pass; do print -r -- "$k -> ${NEXT[$k]// / | }"; done
+      exit 0
+    fi
+    new=$1; wt=$(resolve_wt "${2:-}"); plan="$wt/.flow/plan.md"
+    (( ${+NEXT[$new]} )) || die "unknown status '$new' (one of: ${(k)NEXT})"
+    [[ -f $plan ]] || die "no plan: $plan"
+    # Only the header (before the first ## heading): the Build log repeats `Status:` lines.
+    hdr=$(awk '/^## /{exit} /^Status:/{v=$0; sub(/^Status:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v); print NR " " v; exit}' "$plan")
+    [[ -n $hdr ]] || die "no Status: line before the first ## heading in $plan"
+    ln=${hdr%% *}; cur=${hdr#* }
+    [[ $cur == $new ]] && { print -r -- "Status already $new"; exit 0; }
+    (( ${+NEXT[$cur]} )) || die "unknown current status '$cur' in $plan; fix it by hand"
+    (( ${${=NEXT[$cur]}[(Ie)$new]} )) || die "refused: $cur -> $new (allowed from $cur: ${NEXT[$cur]// / | })"
+    tmp=$(mktemp "$plan.XXXXXX") && cp -p "$plan" "$tmp"   # cp -p keeps the plan's mode
+    awk -v n="$ln" -v s="$new" 'NR == n { print "Status: " s; next } { print }' "$plan" > "$tmp" \
+      && mv "$tmp" "$plan" || { rm -f "$tmp"; die "could not write $plan"; }
+    print -r -- "Status: $cur -> $new" ;;
   status)
     [[ -x ${SRC:h:h}/install.sh ]] || die "install.sh not found next to $SRC (copy install?); run it from the repo"
     exec "${SRC:h:h}/install.sh" --status ;;

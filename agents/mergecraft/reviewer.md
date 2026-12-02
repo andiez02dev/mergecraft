@@ -30,4 +30,4 @@ Checks:
 Limitations:
 - <what was not verified>
 ```
-Set plan `Status: review-pass` on PASS or `Status: changes` on CHANGES.
+Set the plan status with `mergecraft set-status review-pass` on PASS or `mergecraft set-status changes` on CHANGES; never edit the `Status:` line by hand.

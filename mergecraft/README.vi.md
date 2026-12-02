@@ -9,6 +9,7 @@ mergecraft manual [worktree]                         # bố cục 4 pane
 mergecraft track [worktree]                          # tracker ngay trong terminal này
 mergecraft review <worktree> <round|request.md>      # mở Reviewer, chỉ sau khi bạn đồng ý
 mergecraft ls [-r repo]                              # liệt kê worktree
+mergecraft set-status <status> [worktree]            # đổi dòng Status trong plan; từ chối bước chuyển không hợp lệ (không có status: in bảng)
 mergecraft status                                    # kiểm tra link cài đặt
 ```
 

@@ -174,6 +174,32 @@ else: sys.exit(9)
     assert r.returncode != 0 and not calls and not ran, (r.stderr, calls)
     print('PASS: mergecraft open/new resolve worktree names and repos, refuse ambiguous or missing targets')
 
+    # set-status: header line only, transitions from the table, refusals leave the plan untouched.
+    plan = wt_path / '.flow/plan.md'
+    plan.parent.mkdir()
+    header = '# FNX-1 — t\n\nStatus: {}\nRound: 1\n\n## Build log\n'
+    log_lines = 'Status: built\nabc123 → make check → 0, pass\nStatus: planned\n'
+    plan.write_text(header.format('built') + log_lines)
+    r, calls, _ = mergecraft_cmd(['set-status', 'review-pass', str(wt_path)], sandbox)
+    assert r.returncode == 0 and not calls, r.stderr
+    assert plan.read_text() == header.format('review-pass') + log_lines, plan.read_text()
+    for start, bad in [('planned', 'review-pass'), ('planned', 'built'), ('building', 'review-pass'),
+                       ('review-pass', 'built'), ('built', 'nonsense')]:
+        before = header.format(start) + log_lines
+        plan.write_text(before)
+        r, _, _ = mergecraft_cmd(['set-status', bad, str(wt_path)], sandbox)
+        assert r.returncode != 0 and plan.read_text() == before, (start, bad, r.stderr)
+    for start, good in [('planned', 'building'), ('changes', 'building'), ('building', 'built'),
+                        ('built', 'changes'), ('built', 'building'),
+                        ('review-pass', 'building')]:
+        plan.write_text(header.format(start) + log_lines)
+        r, _, _ = mergecraft_cmd(['set-status', good, str(wt_path)], sandbox)
+        assert r.returncode == 0 and plan.read_text() == header.format(good) + log_lines, (start, good, r.stderr)
+    plan.write_text('# no header status\n\n## Build log\nStatus: built\n')
+    r, _, _ = mergecraft_cmd(['set-status', 'review-pass', str(wt_path)], sandbox)
+    assert r.returncode != 0 and plan.read_text().endswith('Status: built\n'), r.stderr
+    print('PASS: set-status edits only the header Status line and refuses transitions outside its table')
+
 # Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
 REPO = ROOT.parent
 agents = (REPO / 'agents/AGENTS.md').read_text()
@@ -194,4 +220,8 @@ assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anythin
 for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
     found = [n for n, t in texts.items() if phrase in t.lower()]
     assert len(found) == 1, (phrase, found)
+for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
+    assert 'mergecraft set-status' in texts[role], role
+hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|review-pass|changes)', t)]
+assert not hand_set, ('status set by hand instead of mergecraft set-status', hand_set)
 print('PASS: AGENTS.md points to role files, hand-offs start with them, each moved rule lives in one file')
