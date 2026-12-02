@@ -1,5 +1,7 @@
 # Mergecraft
 
+Tiếng Việt: [README.vi.md](README.vi.md).
+
 Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): the Lead plans and coordinates, the Builder builds, a fresh Reviewer session reviews. By default (`mergecraft/models.conf`) the Lead and Reviewer are Claude and the Builder is Codex. Hand-offs go through files in `.flow/` in each worktree; opening the layout (`mergecraft new`/`open` or `layout.sh`) keeps `.flow/` out of git by adding `/.flow/` to the repo's shared `info/exclude` unless it is already ignored, never touching `.gitignore`.
 
 - **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`agents/mergecraft/lead.md`](agents/mergecraft/lead.md).
@@ -9,7 +11,7 @@ Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai
 
 Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `lead.md` § Choose the review path. The Lead keeps private notes outside every repo: a cross-repo lessons file (`~/.agents/mergecraft-lessons.md`) and one profile per repo with its environment, Verify and Scoped checks (`~/.agents/mergecraft-repos/<repo folder name>.md`, from `agents/mergecraft/repo-profile.template.md`); see `lead.md` § Plan and § Lessons. It also orders `.flow/pr.md` for review (§ Finish after PASS).
 
-`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role file of role `<role>` is `~/.agents/mergecraft/<role>.md`, read only by sessions that play that role. Each rule lives in one file; `verify_mergecraft.py` fails if a moved rule is copied into another.
+`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role file of role `<role>` is `~/.agents/mergecraft/<role>.md`, read only by sessions that play that role. Each rule lives in one file; `tests/verify_mergecraft.py` fails if a moved rule is copied into another.
 
 ## Layout
 | Path | Installs to |
@@ -19,6 +21,8 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 | `agents/mergecraft/` | `~/.agents/mergecraft/` (role files `<role>.md`, request templates `<role>-request.template.md`, plan, review and repo-profile templates, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
+
+`mergecraft/` is installed whole, so it holds only runtime files; `tests/` and the READMEs are not installed.
 
 ## Install
 ```zsh
@@ -48,13 +52,13 @@ Bundled skills: `scoped-verify`, `verification-before-completion`, `tdd`, `diagn
 - **Role**: add `agents/mergecraft/<role>.md` opening with `# Mergecraft — <Role>`; for a role started from a request (every role but the Lead), `agents/mergecraft/<role>-request.template.md` whose first line is `Read ~/.agents/mergecraft/<role>.md before anything else.`; three lines `<ROLE>_AGENT/_MODEL/_EFFORT` in `mergecraft/models.conf`, and the sentences in `lead.md` that say when the Lead calls it with `mergecraft start <role> <request>`.
 - **Agent CLI**: one branch in `agent_flags` in `bin/mergecraft` saying how it takes a model and an effort.
 
-`verify_mergecraft.py` fails when a role lacks its role file, request template or config lines, or a skill lacks its frontmatter or policy.
+`tests/verify_mergecraft.py` fails when a role lacks its role file, request template or config lines, or a skill lacks its frontmatter or policy.
 
 Two limits:
 - The Lead must run on Claude: `layout.sh` refuses any other `LEAD_AGENT`, because the Lead rules load through Claude's `--append-system-prompt-file`.
 - The Builder pane opened by the layout takes its model and effort when the layout opens; the Lead adopts it with `worker-start --terminal`, which cannot take `--model` or `--effort`. A `models.conf` change reaches that pane only after you reopen the layout.
 
 ## Test
-`python3 mergecraft/verify_mergecraft.py` (stubs the Orca boundary; does not run real AI sessions).
+`python3 tests/verify_mergecraft.py` (stubs the Orca boundary; does not run real AI sessions).
 
 MIT licensed. `tdd` and `diagnosing-bugs` are from [mattpocock/skills](https://github.com/mattpocock/skills), `verification-before-completion` from [obra/superpowers](https://github.com/obra/superpowers), both MIT; see `THIRD_PARTY_NOTICES.md`.

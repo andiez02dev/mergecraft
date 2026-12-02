@@ -1,5 +1,7 @@
 # Mergecraft
 
+Bản tiếng Anh: [README.md](README.md).
+
 ## Cài đặt
 
 Chạy từ thư mục gốc của repo:
@@ -52,7 +54,7 @@ Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start rev
 Từ thư mục gốc của repo:
 
 ```sh
-python3 mergecraft/verify_mergecraft.py
+python3 tests/verify_mergecraft.py
 for f in install.sh bin/mergecraft mergecraft/*.sh; do zsh -n "$f"; done   # verify không kiểm cú pháp riêng từng script
 ```
 
@@ -64,7 +66,7 @@ Phần kiểm tra thay Orca bằng stub, không chạy phiên AI thật hay mở
 - Thêm vai trò: tạo `agents/mergecraft/<role>.md` mở đầu bằng `# Mergecraft — <Role>`; vai trò nào được mở từ một request (mọi vai trò trừ Lead) cần thêm `agents/mergecraft/<role>-request.template.md` có dòng đầu là `Read ~/.agents/mergecraft/<role>.md before anything else.`; thêm ba dòng `<ROLE>_AGENT/_MODEL/_EFFORT` vào `models.conf`, rồi viết vào `lead.md` khi nào Lead gọi nó bằng `mergecraft start <role> <request>`.
 - Thêm CLI agent: thêm một nhánh trong `agent_flags` của `bin/mergecraft`.
 
-`verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.
+`tests/verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.
 
 Hai giới hạn:
 

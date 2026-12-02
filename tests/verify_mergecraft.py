@@ -8,8 +8,8 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parent
-REPO = ROOT.parent
+REPO = Path(__file__).resolve().parent.parent
+ROOT = REPO / 'mergecraft'   # runtime folder, installed as ~/.orca/mergecraft/
 
 
 def roles_and_skills(repo):
@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix='mergecraft-check-') as tmp:
 import json, os, sys
 with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + chr(10))
 '''
-    (sandbox / 'mergecraft').symlink_to(ROOT.parent / 'bin/mergecraft')
+    (sandbox / 'mergecraft').symlink_to(REPO / 'bin/mergecraft')
     for target in [sandbox / 'claude', flow / 'track.sh', sandbox / 'codex']:
         target.write_text(recorder)
         target.chmod(0o755)
@@ -390,9 +390,11 @@ for section in ['# Verification', '# Skills', '# Mergecraft']:
 assert not re.search(r'^## (Lead|Builder|Reviewer|Commit policy)', agents, re.M), 'role rules back in AGENTS.md'
 assert '`~/.agents/mergecraft/<role>.md`' in agents, 'role-file convention missing from AGENTS.md'
 assert not re.search(r'mergecraft/[\w.-]+\.md', agents), 'AGENTS.md lists role files instead of the convention'
-docs = [REPO / 'README.md', *sorted((REPO / 'agents').rglob('*.md')), *sorted(ROOT.glob('*.md'))]
+docs = [REPO / 'README.md', REPO / 'README.vi.md', *sorted((REPO / 'agents').rglob('*.md'))]
 texts = {d.relative_to(REPO).as_posix(): d.read_text() for d in docs}
 installed = {'~/.agents/mergecraft/': REPO / 'agents/mergecraft', '~/.orca/mergecraft/': ROOT}
+stray = sorted(p.name for p in ROOT.iterdir() if p.suffix != '.sh' and p.name != 'models.conf')
+assert not stray, ('mergecraft/ is installed whole: only runtime files belong there', stray)
 for name, text in texts.items():
     for prefix, name_ref in re.findall(r'(~/\.agents/mergecraft/|~/\.orca/mergecraft/)([\w.-]+)', text):
         assert (installed[prefix] / name_ref).exists(), (name, prefix + name_ref)
