@@ -2,20 +2,21 @@
 
 Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): Claude plans and coordinates, Codex builds, a fresh Claude session reviews. Hand-offs go through files in `.flow/` in each worktree.
 
-- **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR.
-- **Builder** (Codex): builds, runs Verify, commits logical changes; folds review corrections into existing commits when verified unpublished and unshared, rather than adding a commit per round.
-- **Reviewer** (fresh Claude): reviews the diff, validates and reuses Builder evidence on the exact HEAD, then runs risk-focused checks with `scoped-verify`. Final full Verify coverage does not require a duplicate full run; missing/invalid evidence or explicit repo/user rules may require reruns.
+- **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`mergecraft/coordinator.md`](mergecraft/coordinator.md).
+- **Builder** (Codex): builds, runs Verify, commits logical changes. Rules: [`agents/mergecraft/builder.md`](agents/mergecraft/builder.md).
+- **Reviewer** (fresh Claude): reviews the diff, reuses valid Builder evidence and runs risk-focused checks with `scoped-verify`. Rules: [`agents/mergecraft/reviewer.md`](agents/mergecraft/reviewer.md).
+- **Commit policy** (all roles): [`agents/mergecraft/commit-policy.md`](agents/mergecraft/commit-policy.md).
 
-Small, low-risk changes (copy, docs, styling, simple display conditions with suitable checks) may be reviewed by the Lead, recorded explicitly as a Lead review on the current SHA. Business/data logic, API/DB/security changes, uncertain impact or repo/user requirements need an independent Reviewer; the Lead still asks before every Reviewer launch. Assess the whole unreviewed diff, not the number of files or the latest commit alone.
+Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `coordinator.md` § Choose the review path. The Lead also keeps a private lessons file (`~/.agents/mergecraft-lessons.md`, see `coordinator.md` § Lessons) and orders `.flow/pr.md` for review (§ Finish after PASS).
 
-The Lead reads `~/.agents/mergecraft-lessons.md` (private, outside every repo, at most 30 lines) before planning, and adds one line after a CHANGES verdict or a corrected plan only when the cause is likely to recur. Blocking questions are asked one at a time with a recommended answer. `.flow/pr.md` includes a `How to review` section that orders files for reading: core change, consequences, tests, then config/glue.
+`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role files are read only by sessions that play a Mergecraft role. Each rule lives in one file; `verify_mergecraft.py` fails if a moved rule is copied into another.
 
 ## Layout
 | Path | Installs to |
 |---|---|
 | `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `agents/mergecraft/plan.template.md` | `~/.agents/mergecraft/` |
+| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan template, `builder.md`, `reviewer.md`, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
 
