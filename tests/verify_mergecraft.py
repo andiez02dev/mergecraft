@@ -133,29 +133,39 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         for _ in range(2):   # a second open adds nothing
             result, _ = run('layout.sh', [str(wt)])
             assert result.returncode == 0, result.stderr
+    def commit(cwd):
+        git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init', cwd=cwd)
     fresh = sandbox / 'ignore-fresh'
     git('init', '-q', str(fresh), cwd=sandbox)
+    commit(fresh)
     exclude = fresh / '.git/info/exclude'
     exclude.write_text('# mine\n*.log')   # no trailing newline
-    open_twice(fresh)
-    assert exclude.read_text() == '# mine\n*.log\n/.flow/\n', exclude.read_text()
-    (fresh / '.flow').mkdir()
-    (fresh / '.flow/plan.md').write_text('x')
-    assert git('status', '--porcelain', '--untracked-files=all', cwd=fresh) == '' and not (fresh / '.gitignore').exists()
-    exclude.write_text('')   # from a linked worktree: the common dir's exclude, not the worktree's own
-    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init', cwd=fresh)
-    linked = sandbox / 'ignore-linked'
+    # A repo's main checkout never holds a flow: refused before any Orca call, by path, from a
+    # subfolder and from the cwd; its exclude file is left as it is.
+    (fresh / 'sub').mkdir()
+    for args, cwd in [([str(fresh)], None), ([str(fresh / 'sub')], None), ([], fresh), ([], fresh / 'sub')]:
+        result, calls = run('layout.sh', args, cwd)
+        assert result.returncode != 0 and not calls and not result.stdout.strip(), (args, cwd, result, calls)
+        assert 'mergecraft new <name>' in result.stderr and 'mergecraft open <worktree>' in result.stderr, result.stderr
+    assert exclude.read_text() == '# mine\n*.log'
+    linked = sandbox / 'ignore-linked'   # from a linked worktree: the common dir's exclude, not the worktree's own
     git('worktree', 'add', '-q', str(linked), cwd=fresh)
     open_twice(linked)
-    assert exclude.read_text() == '/.flow/\n', exclude.read_text()
-    assert not (fresh / '.git/worktrees' / linked.name / 'info').exists() and not (linked / '.gitignore').exists()
+    assert exclude.read_text() == '# mine\n*.log\n/.flow/\n', exclude.read_text()
+    (linked / '.flow').mkdir()
+    (linked / '.flow/plan.md').write_text('x')
+    assert git('status', '--porcelain', '--untracked-files=all', cwd=linked) == '' and not (linked / '.gitignore').exists()
+    assert not (fresh / '.git/worktrees' / linked.name / 'info').exists()
     by_gitignore = sandbox / 'ignore-gitignore'   # already ignored through .gitignore: left as it is
     git('init', '-q', str(by_gitignore), cwd=sandbox)
     (by_gitignore / '.gitignore').write_text('.flow/\n')
+    git('add', '.gitignore', cwd=by_gitignore)
+    commit(by_gitignore)
     (by_gitignore / '.git/info/exclude').write_text('# mine\n')
-    assert run('layout.sh', [str(by_gitignore)])[0].returncode == 0
+    git('worktree', 'add', '-q', str(sandbox / 'ignore-gitignore-wt'), cwd=by_gitignore)
+    assert run('layout.sh', [str(sandbox / 'ignore-gitignore-wt')])[0].returncode == 0
     assert (by_gitignore / '.git/info/exclude').read_text() == '# mine\n' and (by_gitignore / '.gitignore').read_text() == '.flow/\n'
-    print('PASS: layout.sh keeps .flow/ out of git once, in the shared exclude file (also from a linked worktree), never .gitignore')
+    print('PASS: layout.sh refuses a main checkout before Orca; in a linked worktree it keeps .flow/ out of git once, in the shared exclude file, never .gitignore')
 
     # Switching an agent is a config edit; an unknown agent or a non-Claude Lead stops before Orca.
     write_models(BUILDER='claude')
@@ -194,6 +204,7 @@ with open(os.environ['MERGECRAFT_CALL_LOG'], 'a') as f: f.write(json.dumps(sys.a
 if sys.argv[1:3] == ['worktree', 'list']: print(os.environ['MERGECRAFT_LISTING'])
 elif sys.argv[1:3] == ['worktree', 'create']: print(json.dumps({'ok': True, 'result': {'worktree': {'path': os.environ['MERGECRAFT_NEW_PATH']}}}))
 elif sys.argv[1:3] == ['orchestration', 'worker-start']: print(json.dumps({'ok': True, 'result': {}}))
+elif sys.argv[1] == 'terminal': print(json.dumps({'ok': True, 'result': {'handle': 'term_1'}}))
 else: sys.exit(9)
 ''')
     (flow / 'layout.sh').write_text(recorder)
@@ -225,6 +236,24 @@ else: sys.exit(9)
     r, calls, ran = mergecraft_cmd(['new', 'FNX-4'], sandbox)
     assert r.returncode != 0 and not calls and not ran, (r.stderr, calls)
     print('PASS: mergecraft open/new resolve worktree names and repos, refuse ambiguous or missing targets')
+
+    # Real layout.sh behind bin/mergecraft: open refuses a main checkout (cwd, path, subfolder, Orca name)
+    # with no terminal call; a linked worktree, a folder outside git and `new` still open.
+    shutil.copy(ROOT / 'layout.sh', flow / 'layout.sh')
+    (repo / 'sub').mkdir()
+    for args, cwd in [([], repo), ([], repo / 'sub'), ([str(repo)], sandbox), (['main'], sandbox)]:
+        r, calls, _ = mergecraft_cmd(['open', *args], cwd)
+        assert r.returncode != 0 and not [c for c in calls if c[0] != 'worktree'] and not r.stdout, (args, r.stderr, calls)
+        assert 'mergecraft new <name>' in r.stderr, r.stderr
+    for args, cwd, wt in [([], linked, linked), ([str(linked)], sandbox, linked), ([str(wt_path)], sandbox, wt_path)]:
+        r, calls, _ = mergecraft_cmd(['open', *args], cwd)
+        assert r.returncode == 0 and calls[0][:2] == ['terminal', 'create'] and value(calls[0], '--worktree') == 'path:' + str(wt), (args, r.stderr, calls)
+    fenv['MERGECRAFT_NEW_PATH'] = str(linked)
+    r, calls, _ = mergecraft_cmd(['new', 'FNX-5'], repo)
+    assert r.returncode == 0 and calls[0][:2] == ['worktree', 'create'] and value(calls[1], '--worktree') == 'path:' + str(linked), (r.stderr, calls)
+    fenv['MERGECRAFT_NEW_PATH'] = str(wt_path)
+    (flow / 'layout.sh').write_text(recorder)
+    print('PASS: mergecraft open refuses a main checkout before any terminal call; linked worktrees, non-git folders and new still open')
 
     # set-status: header line only, transitions from the table, refusals leave the plan untouched.
     plan = wt_path / '.flow/plan.md'
