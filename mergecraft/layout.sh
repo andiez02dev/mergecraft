@@ -4,6 +4,9 @@ set -euo pipefail
 WT="${1:-$PWD}"; WT="${WT:A}"
 TITLE="${2:-Mergecraft · $(basename "$WT")}"
 FLOW="$HOME/.orca/mergecraft"
+LEAD_CMD=$(mergecraft model lead); BUILDER_CMD=$(mergecraft model builder)   # from models.conf
+# --append-system-prompt-file is Claude's flag for loading the Lead guide.
+[[ $LEAD_CMD == 'claude '* ]] || { print -u2 -- "layout.sh: LEAD_AGENT must be claude to load coordinator.md"; exit 1; }
 h() { python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin)
@@ -21,12 +24,12 @@ try:
 except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
 LEAD=$(orca terminal create --worktree "path:$WT" --title "$TITLE" \
-  --command "claude --model claude-opus-5-5 --effort high --append-system-prompt-file ${(q)FLOW}/coordinator.md" --json | h)
+  --command "$LEAD_CMD --append-system-prompt-file ${(q)FLOW}/coordinator.md" --json | h)
 B1=$(orca terminal split --terminal "$LEAD" --direction vertical \
-  --command codex --json | h)
+  --command "$BUILDER_CMD" --json | h)
 TR=$(orca terminal split --terminal "$LEAD" --direction horizontal \
   --command "${(q)FLOW}/track.sh ${(q)WT}" --json | h)
-orca terminal set-pane-title --terminal "$LEAD" --title "lead · Claude Opus 5.5 high" >/dev/null
-orca terminal set-pane-title --terminal "$B1" --title "builder · codex (main)" >/dev/null
+orca terminal set-pane-title --terminal "$LEAD" --title "lead · $LEAD_CMD" >/dev/null
+orca terminal set-pane-title --terminal "$B1" --title "builder · ${${(z)BUILDER_CMD}[1]} (main)" >/dev/null
 orca terminal set-pane-title --terminal "$TR" --title tracker >/dev/null
 print -r -- "lead=$LEAD builder=$B1 tracker=$TR"

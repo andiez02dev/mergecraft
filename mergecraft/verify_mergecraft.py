@@ -29,12 +29,24 @@ with tempfile.TemporaryDirectory(prefix='mergecraft-check-') as tmp:
     home = sandbox / "home ' $quote `tick`"
     flow = home / '.orca/mergecraft'
     flow.mkdir(parents=True)
+    # Distinct per-role values: launchers must pass what the file says, not a hard-coded model.
+    MODELS = {'LEAD': ('t-lead', 'e-lead'), 'REVIEWER': ('t-rev', 'e-rev'), 'BUILDER': ('t-build', 'e-build')}
+    AGENTS = {'LEAD': 'claude', 'REVIEWER': 'claude', 'BUILDER': 'codex'}
+
+    def write_models(**agents):
+        a = dict(AGENTS, **agents)
+        (flow / 'models.conf').write_text(''.join(f'{r}_AGENT={a[r]}\n{r}_MODEL={m}\n{r}_EFFORT={e}\n'
+                                                  for r, (m, e) in MODELS.items()))
+    write_models()
+    claude_flags = lambda r: ['--model', MODELS[r][0], '--effort', MODELS[r][1]]
+    codex_flags = lambda r: ['-m', MODELS[r][0], '-c', 'model_reasoning_effort=' + MODELS[r][1]]
     log = sandbox / 'calls.jsonl'
     command_log = sandbox / 'commands.jsonl'
     recorder = '''#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + chr(10))
 '''
+    (sandbox / 'mergecraft').symlink_to(ROOT.parent / 'bin/mergecraft')
     for target in [sandbox / 'claude', flow / 'track.sh', sandbox / 'codex']:
         target.write_text(recorder)
         target.chmod(0o755)
@@ -74,25 +86,38 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert len(splits) == 2, splits
         assert value(splits[0], '--terminal') == 'term_1'
         assert value(splits[0], '--direction') == 'vertical'
-        assert value(splits[0], '--command') == 'codex'
+        assert value(splits[0], '--command').split() == ['codex', *codex_flags('BUILDER')], splits[0]
         assert value(splits[1], '--terminal') == 'term_1'
         assert value(splits[1], '--direction') == 'horizontal'
         commands = execute_commands(calls)
-        assert commands[0] == ['--model', 'claude-opus-5-5', '--effort', 'high',
-                               '--append-system-prompt-file', str(flow / 'coordinator.md')], commands
-        assert commands[1:] == [[], [str(worktree)]], commands
+        assert commands[0] == [*claude_flags('LEAD'), '--append-system-prompt-file', str(flow / 'coordinator.md')], commands
+        assert commands[1:] == [codex_flags('BUILDER'), [str(worktree)]], commands
         assert 'builder=term_2' in result.stdout, result.stdout
         assert not (worktree / 'INJECTED').exists()
-    print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, model, guide, safe arguments')
+    print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, models.conf flags, guide, safe arguments')
 
     result, calls = run('manual-layout.sh', [str(worktree)])
     assert result.returncode == 0, result.stderr
     assert value(calls[0], '--title') == 'Mergecraft · ' + worktree.name
     assert sum(c[:2] == ['terminal', 'split'] for c in calls) == 3
     commands = execute_commands(calls)
-    assert commands == [[], [], [], [str(worktree)]], commands
-    assert sum(value(c, '--command') == 'codex' for c in calls if '--command' in c) == 2
-    print('PASS: manual fallback keeps four panes and two codex builders')
+    assert commands == [claude_flags('LEAD'), codex_flags('BUILDER'), codex_flags('BUILDER'), [str(worktree)]], commands
+    assert sum(value(c, '--command').startswith('codex ') for c in calls if '--command' in c) == 2
+    print('PASS: manual fallback keeps four panes and two codex builders, models.conf flags')
+
+    # Switching an agent is a config edit; an unknown agent or a non-Claude Lead stops before Orca.
+    write_models(BUILDER='claude')
+    for script, n in [('layout.sh', 1), ('manual-layout.sh', 2)]:
+        result, calls = run(script, [str(worktree)])
+        assert result.returncode == 0, result.stderr
+        builders = [value(c, '--command') for c in calls if c[:2] == ['terminal', 'split']][:n]
+        assert builders == ['claude ' + ' '.join(claude_flags('BUILDER'))] * n, builders
+    for bad in [dict(BUILDER='vim'), dict(LEAD='codex')]:
+        write_models(**bad)
+        result, calls = run('layout.sh', [str(worktree)])
+        assert result.returncode != 0 and not calls and not result.stdout.strip(), (bad, result, calls)
+    write_models()
+    print('PASS: launchers follow <ROLE>_AGENT; unknown agent or non-Claude Lead stops before any Orca call')
 
     (worktree / '.flow/nested').mkdir(parents=True)
     numeric = worktree / '.flow/review-request-r1.md'
@@ -104,15 +129,19 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert result.returncode == 0, result.stderr
         assert len(calls) == 1 and calls[0][:2] == ['terminal', 'create'], calls
         commands = execute_commands(calls)
-        assert len(commands) == 1 and len(commands[0]) == 1, commands
-        assert commands[0][0].startswith('Role: Reviewer.') and str(expected) in commands[0][0], commands
+        assert len(commands) == 1 and commands[0][:4] == claude_flags('REVIEWER') and len(commands[0]) == 5, commands
+        assert commands[0][4].startswith('Role: Reviewer.') and str(expected) in commands[0][4], commands
         assert not (worktree / 'INJECTED').exists()
-    print('PASS: explicit numeric/nested/absolute review request, fresh Claude, safe quoting')
+    print('PASS: explicit numeric/nested/absolute review request, fresh Claude with models.conf flags, safe quoting')
 
     for args in [[str(worktree)], [str(worktree), '99'], [str(worktree), '.flow/no.md']]:
         result, calls = run('review.sh', args)
         assert result.returncode != 0 and not calls, (args, result, calls)
-    print('PASS: reviewer refuses missing arguments or request before launching')
+    write_models(REVIEWER='vim')
+    result, calls = run('review.sh', [str(worktree), '1'])
+    assert result.returncode != 0 and not calls and 'unknown agent' in result.stderr, (result, calls)
+    write_models()
+    print('PASS: reviewer refuses missing arguments, request or agent before launching')
 
     for script, args, stages in [('layout.sh', [str(worktree)], [1, 2, 3, 4, 5, 6]),
                                   ('manual-layout.sh', [str(worktree)], [1, 2, 3, 4, 5]),
@@ -200,6 +229,40 @@ else: sys.exit(9)
     assert r.returncode != 0 and plan.read_text().endswith('Status: built\n'), r.stderr
     print('PASS: set-status edits only the header Status line and refuses transitions outside its table')
 
+    # mergecraft model: the role's agent through its adapter, for a terminal (cli) or worker-start.
+    def model(*args):
+        r, calls, _ = mergecraft_cmd(['model', *args], sandbox)
+        assert not calls, calls
+        return r
+    for builder_agent in ['codex', 'claude']:
+        write_models(BUILDER=builder_agent)
+        for R, agent in dict(AGENTS, BUILDER=builder_agent).items():
+            flags = claude_flags(R) if agent == 'claude' else codex_flags(R)
+            for args in [[], ['--for', 'cli']]:
+                r = model(R.lower(), *args)
+                assert r.returncode == 0 and r.stdout.split() == [agent, *flags], (R, args, r.stdout, r.stderr)
+            r = model(R.lower(), '--for', 'worker-start')
+            assert r.returncode == 0 and r.stdout.split() == ['--agent', agent, *claude_flags(R)], (R, r.stdout, r.stderr)
+    (flow / 'models.conf').write_text((flow / 'models.conf').read_text() + 'TESTER_AGENT=codex\nTESTER_MODEL=t\nTESTER_EFFORT=e\n')
+    r = model('tester')
+    assert r.returncode == 0 and r.stdout.split() == ['codex', '-m', 't', '-c', 'model_reasoning_effort=e'], r.stdout
+    write_models(BUILDER='vim')
+    for args in [['builder'], ['builder', '--for', 'worker-start']]:
+        r = model(*args)
+        assert r.returncode != 0 and not r.stdout and 'unknown agent' in r.stderr, (args, r.stdout, r.stderr)
+    write_models()
+    for bad in [[], ['boss'], ['lead', '--for', 'vim'], ['lead', '--for'], ['a-b'], ['lead', 'x', 'y']]:
+        r = model(*bad)
+        assert r.returncode != 0 and not r.stdout, (bad, r.stdout)
+    assert 'unknown role' in model('boss').stderr
+    real = dict(l.split('=', 1) for l in (ROOT / 'models.conf').read_text().splitlines() if l and not l.startswith('#'))
+    assert sorted(real) == sorted(f'{r}_{k}' for r in MODELS for k in ('AGENT', 'MODEL', 'EFFORT')) and all(real.values()), real
+    (flow / 'models.conf').write_text((ROOT / 'models.conf').read_text())
+    for R in MODELS:
+        r = model(R.lower())
+        assert r.returncode == 0 and r.stdout.split()[0] == real[R + '_AGENT'], (R, r.stdout, r.stderr)
+    print('PASS: mergecraft model looks roles up by name, maps each agent through its adapter, refuses unknown roles/agents')
+
 # Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
 REPO = ROOT.parent
 agents = (REPO / 'agents/AGENTS.md').read_text()
@@ -233,3 +296,4 @@ for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'm
 hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|review-pass|changes)', t)]
 assert not hand_set, ('status set by hand instead of mergecraft set-status', hand_set)
 print('PASS: AGENTS.md points to role files, hand-offs start with them, each moved rule lives in one file')
+

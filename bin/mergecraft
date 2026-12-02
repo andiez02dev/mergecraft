@@ -14,6 +14,8 @@ Usage: mergecraft <command> [args]
   review <worktree> <round|request.md>   open a Reviewer (only after you approved it)
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
   set-status <status> [worktree]   change the Status line of .flow/plan.md (no status: show allowed moves)
+  model <role> [--for cli|worker-start]   print a role's agent command (cli, default) or
+                                   worker-start flags, from models.conf (lead, reviewer, builder)
   status                           check the Mergecraft install links
 
 <worktree> is a path, or a worktree name from `mergecraft ls`; omitted = current directory.
@@ -33,6 +35,32 @@ typeset -A NEXT=(
   built       'review-pass changes building'
   review-pass building
 )
+
+# One adapter per agent CLI: how it takes a model and an effort. A new CLI = one branch here.
+agent_flags() {   # <agent> <model> <effort>
+  case $1 in
+    claude) print -r -- "--model ${(q)2} --effort ${(q)3}" ;;
+    codex)  print -r -- "-m ${(q)2} -c model_reasoning_effort=${(q)3}" ;;
+    *) die "unknown agent '$1' (adapters: claude, codex); fix models.conf or add one to agent_flags" ;;
+  esac
+}
+
+# A role's start command from models.conf: <ROLE>_AGENT/_MODEL/_EFFORT, looked up by name.
+#   cli          -> agent CLI plus its flags, for a terminal --command
+#   worker-start -> --agent/--model/--effort for `orca orchestration worker-start`
+role_cmd() {   # <role> <cli|worker-start>
+  [[ $1 =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || die "unknown role '$1'"
+  local R=${(U)1} a m e flags
+  source "$FLOW/models.conf"
+  a=${(P)${:-${R}_AGENT}:-}; m=${(P)${:-${R}_MODEL}:-}; e=${(P)${:-${R}_EFFORT}:-}
+  [[ -n $a && -n $m && -n $e ]] || die "unknown role '$1': set ${R}_AGENT, ${R}_MODEL and ${R}_EFFORT in $FLOW/models.conf"
+  flags=$(agent_flags "$a" "$m" "$e")
+  case $2 in
+    cli) print -r -- "${(q)a} $flags" ;;
+    worker-start) print -r -- "--agent ${(q)a} --model ${(q)m} --effort ${(q)e}" ;;
+    *) die "unknown target '$2' (cli or worker-start)" ;;
+  esac
+}
 
 # Main checkout of the git repo containing $1 (works from linked worktrees too).
 main_repo() {
@@ -131,6 +159,9 @@ for w in json.load(sys.stdin)["result"]["worktrees"]:
     awk -v n="$ln" -v s="$new" 'NR == n { print "Status: " s; next } { print }' "$plan" > "$tmp" \
       && mv "$tmp" "$plan" || { rm -f "$tmp"; die "could not write $plan"; }
     print -r -- "Status: $cur -> $new" ;;
+  model)
+    (( $# == 1 )) || [[ $# == 3 && $2 == --for ]] || die "usage: mergecraft model <role> [--for cli|worker-start]"
+    role_cmd "$1" "${3:-cli}" ;;
   status)
     [[ -x ${SRC:h:h}/install.sh ]] || die "install.sh not found next to $SRC (copy install?); run it from the repo"
     exec "${SRC:h:h}/install.sh" --status ;;

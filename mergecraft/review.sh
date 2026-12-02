@@ -30,8 +30,9 @@ try:
     print(found.pop())
 except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
+REVIEWER_CMD=$(mergecraft model reviewer)   # from models.conf
 R=$(basename "$REQ" .md)
 PROMPT="Role: Reviewer. Read ~/.agents/mergecraft/reviewer.md before anything else, then review $REQ. Do not edit source files."
 REVIEWER=$(orca terminal create --worktree "path:$WT" --title "review $R · $(basename "$WT")" \
-  --command "claude ${(q)PROMPT}" --json | h)
+  --command "$REVIEWER_CMD ${(q)PROMPT}" --json | h)
 print -r -- "Reviewer opened for $REQ (reviewer=$REVIEWER)"
