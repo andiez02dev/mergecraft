@@ -7,7 +7,7 @@ Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai
 - **Reviewer** (fresh Claude): reviews the diff, reuses valid Builder evidence and runs risk-focused checks with `scoped-verify`. Rules: [`agents/mergecraft/reviewer.md`](agents/mergecraft/reviewer.md).
 - **Commit policy** (all roles): [`agents/mergecraft/commit-policy.md`](agents/mergecraft/commit-policy.md).
 
-Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `coordinator.md` § Choose the review path. The Lead also keeps a private lessons file (`~/.agents/mergecraft-lessons.md`, see `coordinator.md` § Lessons) and orders `.flow/pr.md` for review (§ Finish after PASS).
+Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `coordinator.md` § Choose the review path. The Lead keeps private notes outside every repo: a cross-repo lessons file (`~/.agents/mergecraft-lessons.md`) and one profile per repo with its environment, Verify and Scoped checks (`~/.agents/mergecraft-repos/<repo folder name>.md`, from `agents/mergecraft/repo-profile.template.md`); see `coordinator.md` § Plan and § Lessons. It also orders `.flow/pr.md` for review (§ Finish after PASS).
 
 `agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role files are read only by sessions that play a Mergecraft role. Each rule lives in one file; `verify_mergecraft.py` fails if a moved rule is copied into another.
 
@@ -16,7 +16,7 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 |---|---|
 | `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan and review templates, `builder.md`, `reviewer.md`, `commit-policy.md`) |
+| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan, review and repo-profile templates, `builder.md`, `reviewer.md`, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
 

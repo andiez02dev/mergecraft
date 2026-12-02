@@ -28,7 +28,7 @@ Bạn giao việc → Lead lập plan → giao việc vào pane Builder có sẵ
 
 Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file này không chép lại:
 
-- Lead: `~/.orca/mergecraft/coordinator.md` (cách chọn Lead review hay Reviewer riêng, file lessons, `.flow/pr.md`).
+- Lead: `~/.orca/mergecraft/coordinator.md` (cách chọn Lead review hay Reviewer riêng, file lessons, hồ sơ repo trong `~/.agents/mergecraft-repos/`, `.flow/pr.md`).
 - Builder: `~/.agents/mergecraft/builder.md`.
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
 - Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.

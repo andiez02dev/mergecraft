@@ -223,6 +223,9 @@ for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
 for field in ['Diff base:', 'Reviewed SHA:', 'Blocking findings:', 'Reused Builder evidence:', 'Run by reviewer:']:
     found = [n for n, t in texts.items() if field in t]
     assert found == ['agents/mergecraft/review.template.md'], ('review format outside its template', field, found)
+assert '~/.agents/mergecraft/repo-profile.template.md' in texts['mergecraft/coordinator.md']
+for heading in ['## Environment', '## Verify', '## Scoped checks', '## Pitfalls']:
+    assert heading in texts['agents/mergecraft/repo-profile.template.md'], heading
 for role in ['agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
     assert '~/.agents/mergecraft/review.template.md' in texts[role], role
 for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
