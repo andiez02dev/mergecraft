@@ -297,3 +297,18 @@ hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|r
 assert not hand_set, ('status set by hand instead of mergecraft set-status', hand_set)
 print('PASS: AGENTS.md points to role files, hand-offs start with them, each moved rule lives in one file')
 
+# Models: only models.conf names a role's model or effort; every agent the Lead starts takes the helper's flags.
+code = {p.relative_to(REPO).as_posix(): p.read_text() for p in [REPO / 'bin/mergecraft', *sorted(ROOT.glob('*.sh'))]}
+for name, text in {**texts, **code}.items():
+    for model_id in {real['LEAD_MODEL'], real['REVIEWER_MODEL'], real['BUILDER_MODEL']}:
+        assert model_id not in text, ('model id outside models.conf', name, model_id)
+    assert not re.search(r'(?i)\bopus\b|gpt-\d|(--effort |reasoning_effort=)(minimal|low|medium|high|xhigh|max)\b', text), ('model/effort outside models.conf', name)
+lead = texts['mergecraft/coordinator.md']
+assert '~/.orca/mergecraft/models.conf' in lead
+for flags in ['worker-start $(mergecraft model reviewer --for worker-start)', 'worker-start $(mergecraft model builder --for worker-start)',
+              '--command "$(mergecraft model builder)"']:
+    assert flags in lead, flags
+assert not re.search(r'--agent \w|--command "?(claude|codex)\b', lead), 'agent started without models.conf'
+for name, text in code.items():
+    assert not re.search(r'--command "?(claude|codex)\b', text), ('launcher hard-codes an agent', name)
+print('PASS: role models and efforts live only in models.conf; the Lead starts agents with mergecraft model flags')

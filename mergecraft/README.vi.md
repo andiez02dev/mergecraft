@@ -10,6 +10,7 @@ mergecraft track [worktree]                          # tracker ngay trong termin
 mergecraft review <worktree> <round|request.md>      # mở Reviewer, chỉ sau khi bạn đồng ý
 mergecraft ls [-r repo]                              # liệt kê worktree
 mergecraft set-status <status> [worktree]            # đổi dòng Status trong plan; từ chối bước chuyển không hợp lệ (không có status: in bảng)
+mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò, lấy từ models.conf
 mergecraft status                                    # kiểm tra link cài đặt
 ```
 
@@ -22,7 +23,7 @@ Mở Mergecraft cho một worktree bất kỳ đã có trong Orca:
 ~/.orca/mergecraft/layout.sh /đường/dẫn/worktree "Tên riêng"
 ```
 
-Mặc định mở **một tab: Lead bên trái, Builder Codex bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Lead dùng **Claude Opus 5.5 · high**; hướng dẫn điều phối (`coordinator.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
+Mặc định mở **một tab: Lead bên trái, Builder Codex bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; hướng dẫn điều phối (`coordinator.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
 
 Bạn giao việc → Lead lập plan → giao việc vào pane Builder có sẵn trong cùng tab → nhận kết quả/kiểm tra → **hỏi bạn trước khi tạo Reviewer** (hoặc Lead tự review nếu thay đổi nhỏ, ít rủi ro). Không push/merge nếu bạn chưa giao. Tài khoản Codex và Claude do bạn tự chọn/chuyển trong Orca; Mergecraft không chọn tài khoản. Chạy script cần zsh, python3, Orca, Claude và Codex đã được thiết lập/đăng nhập.
 

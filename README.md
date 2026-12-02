@@ -14,7 +14,7 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 ## Layout
 | Path | Installs to |
 |---|---|
-| `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker) |
+| `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker, `models.conf`) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
 | `agents/mergecraft/` | `~/.agents/mergecraft/` (plan, review and repo-profile templates, `builder.md`, `reviewer.md`, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
@@ -37,6 +37,7 @@ mergecraft track [worktree]                           # tracker in this terminal
 mergecraft review <worktree> <round|request.md>       # Reviewer, only after you approved the round
 mergecraft ls [-r repo]                               # worktrees of the current repo (all repos outside one)
 mergecraft set-status <status> [worktree]             # change the plan's Status line; refuses moves the flow does not allow (no status: list them)
+mergecraft model <role> [--for cli|worker-start]      # a role's agent command or worker-start flags from models.conf
 mergecraft status                                     # install links
 ```
 The default opens one terminal tab: Lead on the left, an idle Codex Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer still opens a fresh session after your consent.

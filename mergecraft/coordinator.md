@@ -1,6 +1,6 @@
 # Mergecraft — Lead
 
-Role: Lead. Use Claude Opus 5.5, effort high. This file holds every Lead rule. You plan and coordinate; you do not edit source files. With no task, wait; do not dispatch work or open additional agents. The default layout already has an idle Codex pane. Repo rules win over this guide. Builder and Reviewer rules live in `~/.agents/mergecraft/builder.md` and `~/.agents/mergecraft/reviewer.md`; the Commit policy in `~/.agents/mergecraft/commit-policy.md`. Do not push, merge or open a PR unless asked.
+Role: Lead. Each role's agent, model and effort come from `~/.orca/mergecraft/models.conf`: start an agent with `mergecraft model <role>` (its command) or `mergecraft model <role> --for worker-start` (its worker-start flags), never a bare agent name; the Lead's entries change only with the owner's approval. This file holds every Lead rule. You plan and coordinate; you do not edit source files. With no task, wait; do not dispatch work or open additional agents. The default layout already has an idle Builder pane. Repo rules win over this guide. Builder and Reviewer rules live in `~/.agents/mergecraft/builder.md` and `~/.agents/mergecraft/reviewer.md`; the Commit policy in `~/.agents/mergecraft/commit-policy.md`. Do not push, merge or open a PR unless asked.
 
 ## Plan
 
@@ -10,18 +10,18 @@ Read `~/.agents/skills/orchestration/SKILL.md` once and pick the right CLI (exam
 
 ## Builder (automatic, no need to ask)
 
-One Codex Builder by default. Codex/Claude accounts are chosen by the user in Orca; never choose, switch or read accounts or credentials.
+One Builder by default. Codex/Claude accounts are chosen by the user in Orca; never choose, switch or read accounts or credentials.
 
 1. Write `.flow/builder-request.md`. Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else." Then: Role: Builder, plan path, files allowed to change, Verify. Correction rounds: list the findings and the Verify picked with `scoped-verify`, and name the existing logical task commit that corrections fold into (`commit-policy.md` decides whether that is safe). Do not restate the Builder or Commit policy rules in the request.
-2. Reuse the Codex pane on the right of this Lead, titled `builder · codex (main)`. Inspect `orca terminal list --worktree current --include-visual-layouts --json` and match **this Lead's tab**, not just the workspace or pane title (several flows may share a worktree). Verify the terminal is Codex and idle with `terminal show` / `terminal wait --for tui-idle` before adopting it. Dispatch through Orca, never by typing a task into a terminal:
+2. Reuse the Builder pane on the right of this Lead, titled `builder · <Builder agent> (main)`. Inspect `orca terminal list --worktree current --include-visual-layouts --json` and match **this Lead's tab**, not just the workspace or pane title (several flows may share a worktree). Verify the terminal runs the Builder's agent and is idle with `terminal show` / `terminal wait --for tui-idle` before adopting it. Dispatch through Orca, never by typing a task into a terminal:
    ```text
    orca orchestration worker-start --terminal <builder-pane-handle> --worktree current --spec-file .flow/builder-request.md --keep-open --json
    ```
-   Do not combine `--terminal` with `--agent`. If the pane is missing, split this Lead vertically with `terminal split --terminal <lead-handle> --direction vertical --command codex --json`, title it `builder · codex (main)`, verify readiness, then adopt its returned handle. Do not create a separate Builder tab. If the Lead/tab identity is unclear or the pane is busy, stop and report it rather than guessing or taking over another session. Record the Builder terminal handle and dispatch ID in the plan. A failed or unclear start or split: follow the recovery guide; do not start again as new.
+   Do not combine `--terminal` with `--agent`. If the pane is missing, split this Lead vertically with `terminal split --terminal <lead-handle> --direction vertical --command "$(mergecraft model builder)" --json`, title it `builder · <Builder agent> (main)`, verify readiness, then adopt its returned handle. Do not create a separate Builder tab. If the Lead/tab identity is unclear or the pane is busy, stop and report it rather than guessing or taking over another session. Record the Builder terminal handle and dispatch ID in the plan. A failed or unclear start or split: follow the recovery guide; do not start again as new.
 3. **End your turn after dispatching**; Orca reports when it finishes or is blocked. Do not poll. Keep the Builder open after each build and after the task is complete, including PASS or PR creation; never close or release it automatically. Fixes reuse its context. Only close it when the user asks.
 4. On the result: read the Build log, tested SHA, checkout state and Verify results (a self-written `built` is not evidence). Missing or red: `send --to dispatch:<id>` with the updated request path; the Lead never edits source.
 
-Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (also `--agent codex`); never let two Builders edit the same files. Do not start an agent just to ask for progress.
+Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (also `worker-start $(mergecraft model builder --for worker-start)`); never let two Builders edit the same files. Do not start an agent just to ask for progress.
 
 Before sending a SHA for review, confirm the Builder met `commit-policy.md` (§ Commits, § Rewriting reviewed commits, § Before review): eligible same-change corrections folded, local history cleanup finished, Verify run on the final HEAD.
 
@@ -38,7 +38,7 @@ When the build and checks pass and a separate Reviewer is required, ask: **"Buil
 After consent:
 
 1. The Builder has stopped editing the checkout. Write a new request from `~/.orca/mergecraft/review-request.template.md` (it starts by pointing to `reviewer.md`): plan, base SHA, HEAD SHA, round, previous reviewed SHA, acceptance, scope, Builder evidence paths and additional risk-focused checks per `scoped-verify`. Which checks to rerun follows `reviewer.md` § Verify; for each additional check, explain why. Do not restate the Reviewer rules in the request.
-2. Open a **fresh Claude session**: `worker-start --agent claude --worktree current --spec-file <request-path> --json`. Omit `--keep-open`: the Reviewer closes automatically after reporting its result; preserve the review files. Never reuse the Lead/Builder terminal, never resume or fork the Lead's history, never build and review at the same time.
+2. Open a **fresh Reviewer session**: `worker-start $(mergecraft model reviewer --for worker-start) --worktree current --spec-file <request-path> --json`. Omit `--keep-open`: the Reviewer closes automatically after reporting its result; preserve the review files. Never reuse the Lead/Builder terminal, never resume or fork the Lead's history, never build and review at the same time.
 3. The Reviewer works per `reviewer.md` and writes `.flow/review.md` and the plan status.
 4. `CHANGES`: send blocking findings to the **same Builder** (request path only); optional suggestions are not required. Reassess the entire unreviewed diff, including unresolved findings, before choosing the next review path; **ask again** before opening any new Reviewer. If the same issue fails after two fixes: summarize the cause and change approach.
 5. `PASS`: confirm HEAD = Reviewed SHA and nothing uncommitted remains. Code changed after PASS needs another review; select the path above and still ask before opening a Reviewer.
