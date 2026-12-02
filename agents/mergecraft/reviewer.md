@@ -16,18 +16,5 @@ Start only after the Lead has the user's consent for this round. Do not edit sou
 Acceptance met, repo rules kept, tests cover the change, no scope creep, Verify actually ran green. Functional, data, security, accessibility, acceptance/rules issues or missing evidence may block. Style preferences without concrete harm are optional.
 
 ## Report
-Write `.flow/review.md` (or the report path in the request):
-```text
-Verdict: PASS or CHANGES
-Reviewed SHA: <commit actually reviewed>
-Blocking findings:
-- file:line — problem — fix
-Optional suggestions:
-- <non-blocking>
-Checks:
-- Reused Builder evidence: <tested SHA, command, exit code, pass/fail, log>
-- Run by Reviewer: <command> → <exit code, pass/fail, log>
-Limitations:
-- <what was not verified>
-```
+Write `.flow/review.md` (or the report path in the request) from `~/.agents/mergecraft/review.template.md` with `Review type: Reviewer`.
 Set the plan status with `mergecraft set-status review-pass` on PASS or `mergecraft set-status changes` on CHANGES; never edit the `Status:` line by hand.

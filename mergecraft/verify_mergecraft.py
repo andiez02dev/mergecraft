@@ -220,6 +220,11 @@ assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anythin
 for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
     found = [n for n, t in texts.items() if phrase in t.lower()]
     assert len(found) == 1, (phrase, found)
+for field in ['Diff base:', 'Reviewed SHA:', 'Blocking findings:', 'Reused Builder evidence:', 'Run by reviewer:']:
+    found = [n for n, t in texts.items() if field in t]
+    assert found == ['agents/mergecraft/review.template.md'], ('review format outside its template', field, found)
+for role in ['agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
+    assert '~/.agents/mergecraft/review.template.md' in texts[role], role
 for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'mergecraft/coordinator.md']:
     assert 'mergecraft set-status' in texts[role], role
 hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|review-pass|changes)', t)]

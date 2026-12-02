@@ -16,7 +16,7 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 |---|---|
 | `mergecraft/` | `~/.orca/mergecraft/` (layouts, coordinator guide, review template, tracker) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan template, `builder.md`, `reviewer.md`, `commit-policy.md`) |
+| `agents/mergecraft/` | `~/.agents/mergecraft/` (plan and review templates, `builder.md`, `reviewer.md`, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
 
