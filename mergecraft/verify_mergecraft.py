@@ -124,7 +124,7 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert commands[1:] == [codex_flags('BUILDER'), [str(worktree)]], commands
         assert 'builder=term_2' in result.stdout, result.stdout
         assert not (worktree / 'INJECTED').exists()
-    print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, models.conf flags, guide, safe arguments')
+    print('PASS: Lead left, Builder right, tracker below Lead; default/custom/cwd, models.conf flags, guide, safe arguments')
 
     # .flow/ stays out of git: one /.flow/ line in the repo's shared exclude file, never in .gitignore.
     def git(*args, cwd):
@@ -421,6 +421,9 @@ for name, text in {**texts, **code}.items():
     for model_id in {v for k, v in real.items() if k.endswith('_MODEL')}:
         assert model_id not in text, ('model id outside models.conf', name, model_id)
     assert not re.search(r'(?i)\bopus\b|gpt-\d|(--effort |reasoning_effort=)(minimal|low|medium|high|xhigh|max)\b', text), ('model/effort outside models.conf', name)
+for role in real_roles:   # models.conf picks each role's agent, so a role title names none
+    title = texts[f'agents/mergecraft/{role}.md'].split('\n', 1)[0]
+    assert not any(a in title.lower() for a in {v for k, v in real.items() if k.endswith('_AGENT')}), ('agent in role title', title)
 lead = texts['agents/mergecraft/lead.md']
 assert '~/.orca/mergecraft/models.conf' in lead
 for flags in ['mergecraft start reviewer <request-path>', 'mergecraft start --keep-open builder <request-path>',

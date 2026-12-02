@@ -1,4 +1,4 @@
-# Mergecraft — Builder (Codex)
+# Mergecraft — Builder
 
 Read `~/.agents/mergecraft/commit-policy.md` too; it governs every commit you make. Repo rules win on any conflict.
 
