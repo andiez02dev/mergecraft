@@ -295,10 +295,11 @@ else: sys.exit(9)
     for role, agent in [('reviewer', 'claude'), ('builder', 'codex')]:
         req.write_text(head(role))
         for extra, sel in [([], 'current'), ([str(wt_path)], 'path:' + str(wt_path)), (['id:wt-1'], 'id:wt-1')]:
-            r, calls, _ = mergecraft_cmd(['start', role, str(req), *extra], sandbox)
-            assert r.returncode == 0, r.stderr
-            assert calls == [['orchestration', 'worker-start', '--agent', agent, *claude_flags(role.upper()),
-                              '--worktree', sel, '--spec-file', str(req), '--json']], calls
+            for keep in [[], ['--keep-open']]:   # without the flag the worker closes after reporting
+                r, calls, _ = mergecraft_cmd(['start', *keep, role, str(req), *extra], sandbox)
+                assert r.returncode == 0, r.stderr
+                assert calls == [['orchestration', 'worker-start', '--agent', agent, *claude_flags(role.upper()),
+                                  '--worktree', sel, '--spec-file', str(req), *keep, '--json']], calls
     r, calls, _ = mergecraft_cmd(['start', 'builder', '.flow/' + req.name], wt_path)
     assert r.returncode == 0 and value(calls[0], '--spec-file') == str(req), (r.stderr, calls)
     req.write_text('Read ~/.agents/mergecraft/reviewer.md before anything else.\n')   # backticks optional
@@ -310,7 +311,9 @@ else: sys.exit(9)
                        (head('reviewer'), ['boss', str(req)]),                 # unknown role
                        (head('reviewer'), ['reviewer', str(wt_path / '.flow/no.md')]),
                        (head('reviewer'), ['reviewer']),
-                       (head('reviewer'), ['reviewer', str(req), 'current', 'x'])]:
+                       (head('reviewer'), ['reviewer', str(req), 'current', 'x']),
+                       (head('reviewer'), ['--keep-open']),
+                       (head('reviewer'), ['reviewer', str(req), '--keep-open', 'x'])]:
         req.write_text(text)
         r, calls, _ = mergecraft_cmd(['start', *args], sandbox)
         assert r.returncode != 0 and not calls and not r.stdout, (text, args, r.stderr, calls)
@@ -320,7 +323,7 @@ else: sys.exit(9)
     assert r.returncode != 0 and not calls and 'unknown agent' in r.stderr, (r.stderr, calls)
     write_models()
     assert not (wt_path / 'INJECTED').exists() and not (sandbox / 'INJECTED').exists()
-    print('PASS: mergecraft start passes the role flags and request, refuses unknown roles and requests not opening with the role file')
+    print('PASS: mergecraft start passes the role flags, the request and --keep-open only when asked, refuses unknown roles and requests not opening with the role file')
 
     # Extension: a new role is its role file plus three models.conf lines; no other file changes.
     copy, home2 = sandbox / 'copy', sandbox / 'home2'
@@ -420,7 +423,7 @@ for name, text in {**texts, **code}.items():
     assert not re.search(r'(?i)\bopus\b|gpt-\d|(--effort |reasoning_effort=)(minimal|low|medium|high|xhigh|max)\b', text), ('model/effort outside models.conf', name)
 lead = texts['agents/mergecraft/lead.md']
 assert '~/.orca/mergecraft/models.conf' in lead
-for flags in ['mergecraft start reviewer <request-path>', 'mergecraft start builder <request-path>',
+for flags in ['mergecraft start reviewer <request-path>', 'mergecraft start --keep-open builder <request-path>',
               '--command "$(mergecraft model builder)"']:
     assert flags in lead, flags
 assert not re.search(r'--agent \w|--command "?(claude|codex)\b', lead), 'agent started without models.conf'

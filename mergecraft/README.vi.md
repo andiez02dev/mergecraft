@@ -18,7 +18,7 @@ Lệnh ngắn `mergecraft` (cài ở `~/.local/bin/mergecraft`), dùng cho mọi
 mergecraft new FNX-60-ten-task [-b base] [-r repo]   # tạo worktree; Lead trái, Builder phải, tracker dưới Lead
 mergecraft open [worktree]                           # mở Mergecraft; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
 mergecraft track [worktree]                          # tracker ngay trong terminal này
-mergecraft start <role> <request.md> [worktree]      # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý
+mergecraft start [--keep-open] <role> <request.md> [worktree]   # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý; --keep-open giữ worker mở sau khi báo kết quả (Builder thứ hai)
 mergecraft ls [-r repo]                              # liệt kê worktree
 mergecraft set-status <status> [worktree]            # đổi dòng Status trong plan; từ chối bước chuyển không hợp lệ (không có status: in bảng)
 mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò, lấy từ models.conf
@@ -45,7 +45,7 @@ Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file n�
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
 - Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
 
-Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. File request viết từ `~/.agents/mergecraft/reviewer-request.template.md`; dòng đầu của nó phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
+Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. File request viết từ `~/.agents/mergecraft/reviewer-request.template.md`; dòng đầu của nó phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead. Builder thứ hai được mở bằng `mergecraft start --keep-open builder <request>` để vẫn mở cho các lượt sửa; Reviewer không có cờ này nên tự đóng sau khi báo kết quả.
 
 ## Kiểm tra
 

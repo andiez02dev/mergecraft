@@ -10,8 +10,10 @@ Usage: mergecraft <command> [args]
   new <name> [-r repo] [-b base]   create an Orca worktree and open Mergecraft in it
   open [worktree]                  open Mergecraft (Lead left, Builder right, tracker)
   track [worktree]                 run the tracker in this terminal
-  start <role> <request> [worktree]   start a fresh worker for a role from its request file
-                                   (the Reviewer only after you approved the round)
+  start [--keep-open] <role> <request> [worktree]
+                                   start a fresh worker for a role from its request file
+                                   (the Reviewer only after you approved the round);
+                                   --keep-open keeps it open after it reports (a second Builder)
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
   set-status <status> [worktree]   change the Status line of .flow/plan.md (no status: show allowed moves)
   model <role> [--for cli|worker-start]   print a role's agent command (cli, default) or
@@ -130,7 +132,9 @@ print(w["path"])')
   start)
     # Any role: flags from models.conf, rules from ~/.agents/mergecraft/<role>.md, which the
     # request must point to on its first line. Asks nothing: the Lead gets consent first.
-    (( $# == 2 || $# == 3 )) || die "usage: mergecraft start <role> <request-file> [worktree]"
+    # Without --keep-open the worker closes after it reports (the Reviewer).
+    keep=(); [[ ${1:-} == --keep-open ]] && { keep=(--keep-open); shift; }
+    (( $# == 2 || $# == 3 )) || die "usage: mergecraft start [--keep-open] <role> <request-file> [worktree]"
     flags=$(role_cmd "$1" worker-start)   # separate assignment so an unknown role stops here
     role=${(L)1}; req=${2:A}; sel=${3:-current}
     [[ -f $HOME/.agents/mergecraft/$role.md ]] || die "no role file ~/.agents/mergecraft/$role.md"
@@ -139,7 +143,7 @@ print(w["path"])')
     want="Read ~/.agents/mergecraft/$role.md before anything else."
     [[ $first == $want ]] || die "the first line of $2 must be: $want"
     [[ -d $sel ]] && sel="path:${sel:A}"
-    exec orca orchestration worker-start ${(Q)${(z)flags}} --worktree "$sel" --spec-file "$req" --json ;;
+    exec orca orchestration worker-start ${(Q)${(z)flags}} --worktree "$sel" --spec-file "$req" "${keep[@]}" --json ;;
   ls)
     repo=""; [[ ${1:-} == (-r|--repo) ]] && repo=${2:?}
     args=(worktree list --limit 1000)

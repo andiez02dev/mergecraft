@@ -21,7 +21,7 @@ One Builder by default. Codex/Claude accounts are chosen by the user in Orca; ne
 3. **End your turn after dispatching**; Orca reports when it finishes or is blocked. Do not poll. Keep the Builder open after each build and after the task is complete, including PASS or PR creation; never close or release it automatically. Fixes reuse its context. Only close it when the user asks.
 4. On the result: read the Build log, tested SHA, checkout state and Verify results (a self-written `built` is not evidence). Missing or red: `send --to dispatch:<id>` with the updated request path; the Lead never edits source.
 
-Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (write its request as in step 1, then `mergecraft start builder <request-path>`); never let two Builders edit the same files. Do not start an agent just to ask for progress.
+Split work for a second Builder only when the parts touch different files, do not depend on each other and the shared contract is clear (write its request as in step 1, then `mergecraft start --keep-open builder <request-path>` so it stays open like the first, per step 3); never let two Builders edit the same files. Do not start an agent just to ask for progress.
 
 Before sending a SHA for review, confirm the Builder met `commit-policy.md` (§ Commits, § Rewriting reviewed commits, § Before review): eligible same-change corrections folded, local history cleanup finished, Verify run on the final HEAD.
 
