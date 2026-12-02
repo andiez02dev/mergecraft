@@ -81,7 +81,7 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         target.write_text(recorder)
         target.chmod(0o755)
     env = dict(os.environ, HOME=str(home), PATH=str(sandbox) + os.pathsep + os.environ['PATH'],
-               MERGECRAFT_CALL_LOG=str(log), MERGECRAFT_COMMAND_LOG=str(command_log))
+               MERGECRAFT_CALL_LOG=str(log), MERGECRAFT_COMMAND_LOG=str(command_log), GIT_CONFIG_NOSYSTEM='1')
 
     def run(script, args=(), cwd=None, mode='', fail_at=1):
         log.unlink(missing_ok=True)
@@ -125,6 +125,37 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         assert 'builder=term_2' in result.stdout, result.stdout
         assert not (worktree / 'INJECTED').exists()
     print('PASS: Lead left, Codex right, tracker below Lead; default/custom/cwd, models.conf flags, guide, safe arguments')
+
+    # .flow/ stays out of git: one /.flow/ line in the repo's shared exclude file, never in .gitignore.
+    def git(*args, cwd):
+        return subprocess.run(['git', *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+    def open_twice(wt):
+        for _ in range(2):   # a second open adds nothing
+            result, _ = run('layout.sh', [str(wt)])
+            assert result.returncode == 0, result.stderr
+    fresh = sandbox / 'ignore-fresh'
+    git('init', '-q', str(fresh), cwd=sandbox)
+    exclude = fresh / '.git/info/exclude'
+    exclude.write_text('# mine\n*.log')   # no trailing newline
+    open_twice(fresh)
+    assert exclude.read_text() == '# mine\n*.log\n/.flow/\n', exclude.read_text()
+    (fresh / '.flow').mkdir()
+    (fresh / '.flow/plan.md').write_text('x')
+    assert git('status', '--porcelain', '--untracked-files=all', cwd=fresh) == '' and not (fresh / '.gitignore').exists()
+    exclude.write_text('')   # from a linked worktree: the common dir's exclude, not the worktree's own
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init', cwd=fresh)
+    linked = sandbox / 'ignore-linked'
+    git('worktree', 'add', '-q', str(linked), cwd=fresh)
+    open_twice(linked)
+    assert exclude.read_text() == '/.flow/\n', exclude.read_text()
+    assert not (fresh / '.git/worktrees' / linked.name / 'info').exists() and not (linked / '.gitignore').exists()
+    by_gitignore = sandbox / 'ignore-gitignore'   # already ignored through .gitignore: left as it is
+    git('init', '-q', str(by_gitignore), cwd=sandbox)
+    (by_gitignore / '.gitignore').write_text('.flow/\n')
+    (by_gitignore / '.git/info/exclude').write_text('# mine\n')
+    assert run('layout.sh', [str(by_gitignore)])[0].returncode == 0
+    assert (by_gitignore / '.git/info/exclude').read_text() == '# mine\n' and (by_gitignore / '.gitignore').read_text() == '.flow/\n'
+    print('PASS: layout.sh keeps .flow/ out of git once, in the shared exclude file (also from a linked worktree), never .gitignore')
 
     # Switching an agent is a config edit; an unknown agent or a non-Claude Lead stops before Orca.
     write_models(BUILDER='claude')

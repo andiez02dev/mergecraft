@@ -7,6 +7,14 @@ FLOW="$HOME/.orca/mergecraft"
 LEAD_CMD=$(mergecraft model lead); BUILDER_CMD=$(mergecraft model builder)   # from models.conf
 # --append-system-prompt-file is Claude's flag for loading the Lead's role file.
 [[ $LEAD_CMD == 'claude '* ]] || { print -u2 -- "layout.sh: LEAD_AGENT must be claude to load lead.md"; exit 1; }
+# .flow/ holds private notes: keep it out of git through the repo's shared exclude file (the
+# common dir's info/exclude, also from linked worktrees), never through the repo's .gitignore.
+if EX=$(git -C "$WT" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) \
+   && ! git -C "$WT" check-ignore -q .flow/plan.md && ! grep -qxF /.flow/ "$EX" 2>/dev/null; then
+  mkdir -p "${EX:h}"
+  [[ -s $EX && -n $(tail -c 1 "$EX") ]] && print >> "$EX"   # no trailing newline: start a new line
+  print -r -- /.flow/ >> "$EX"
+fi
 h() { python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin)

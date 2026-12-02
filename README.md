@@ -1,6 +1,6 @@
 # Mergecraft
 
-Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): the Lead plans and coordinates, the Builder builds, a fresh Reviewer session reviews. By default (`mergecraft/models.conf`) the Lead and Reviewer are Claude and the Builder is Codex. Hand-offs go through files in `.flow/` in each worktree.
+Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai/orca): the Lead plans and coordinates, the Builder builds, a fresh Reviewer session reviews. By default (`mergecraft/models.conf`) the Lead and Reviewer are Claude and the Builder is Codex. Hand-offs go through files in `.flow/` in each worktree; opening the layout (`mergecraft new`/`open` or `layout.sh`) keeps `.flow/` out of git by adding `/.flow/` to the repo's shared `info/exclude` unless it is already ignored, never touching `.gitignore`.
 
 - **Lead** (Claude, `layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`agents/mergecraft/lead.md`](agents/mergecraft/lead.md).
 - **Builder** (Codex): builds, runs Verify, commits logical changes. Rules: [`agents/mergecraft/builder.md`](agents/mergecraft/builder.md).
