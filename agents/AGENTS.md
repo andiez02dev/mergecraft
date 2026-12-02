@@ -11,4 +11,4 @@
 
 # Mergecraft
 
-Applies only when the prompt names a Mergecraft role or the worktree has `.flow/plan.md`; otherwise ignore it. Then read your role file before anything else: `~/.agents/mergecraft/<role>.md`, the role name in lowercase (the Lead's is already your system prompt when opened by `layout.sh`). One task = one worktree = one branch; hand-offs go through files in `.flow/` at the worktree root (ignored by git), never through chat paste. The repo's own AGENTS.md wins on any conflict (branch lifetime, checks, push rules). If your role is unclear, ask.
+Applies only when the prompt names a Mergecraft role or the worktree has `.flow/plan.md`; otherwise ignore it. Then read your role file before anything else: `~/.agents/mergecraft/<role>.md`, the role name in lowercase (a Claude Lead opened by `layout.sh` already has it as its system prompt). One task = one worktree = one branch; hand-offs go through files in `.flow/` at the worktree root (ignored by git), never through chat paste. The repo's own AGENTS.md wins on any conflict (branch lifetime, checks, push rules). If your role is unclear, ask.

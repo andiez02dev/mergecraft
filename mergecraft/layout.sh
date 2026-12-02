@@ -14,9 +14,18 @@ if GD=$(git -C "$WT" rev-parse --absolute-git-dir 2>/dev/null) \
 fi
 TITLE="${2:-Mergecraft · $(basename "$WT")}"
 FLOW="$HOME/.orca/mergecraft"
-LEAD_CMD=$(mergecraft model lead); BUILDER_CMD=$(mergecraft model builder)   # from models.conf
-# --append-system-prompt-file is Claude's flag for loading the Lead's role file.
-[[ $LEAD_CMD == 'claude '* ]] || { print -u2 -- "layout.sh: LEAD_AGENT must be claude to load lead.md"; exit 1; }
+# Agents come from the target worktree's git config (mergecraft.<role>), else models.conf.
+LEAD_CMD=$(cd -- "$WT" && mergecraft model lead)
+BUILDER_CMD=$(cd -- "$WT" && mergecraft model builder)
+GUIDE="$HOME/.agents/mergecraft/lead.md"
+# A Claude Lead loads its role file as the system prompt; a Codex Lead gets a first prompt to read it.
+case $LEAD_CMD in
+  'claude '*) LEAD_START="$LEAD_CMD --append-system-prompt-file ${(q)GUIDE}" ;;
+  'codex '*)
+    BOOTSTRAP="Read $GUIDE before anything else and follow that Lead role guide. No task is assigned yet. Do not dispatch workers or modify files. Wait for the next request."
+    LEAD_START="$LEAD_CMD ${(q)BOOTSTRAP}" ;;
+  *) print -u2 -- "layout.sh: no way to start a Lead on '${${(z)LEAD_CMD}[1]}' (claude or codex)"; exit 1 ;;
+esac
 # .flow/ holds private notes: keep it out of git through the repo's shared exclude file (the
 # common dir's info/exclude, also from linked worktrees), never through the repo's .gitignore.
 if EX=$(git -C "$WT" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) \
@@ -42,7 +51,7 @@ try:
 except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
 LEAD=$(orca terminal create --worktree "path:$WT" --title "$TITLE" \
-  --command "$LEAD_CMD --append-system-prompt-file ${(q)HOME}/.agents/mergecraft/lead.md" --json | h)
+  --command "$LEAD_START" --json | h)
 B1=$(orca terminal split --terminal "$LEAD" --direction vertical \
   --command "$BUILDER_CMD" --json | h)
 TR=$(orca terminal split --terminal "$LEAD" --direction horizontal \

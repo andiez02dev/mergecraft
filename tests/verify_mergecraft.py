@@ -81,7 +81,8 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
         target.write_text(recorder)
         target.chmod(0o755)
     env = dict(os.environ, HOME=str(home), PATH=str(sandbox) + os.pathsep + os.environ['PATH'],
-               MERGECRAFT_CALL_LOG=str(log), MERGECRAFT_COMMAND_LOG=str(command_log), GIT_CONFIG_NOSYSTEM='1')
+               MERGECRAFT_CALL_LOG=str(log), MERGECRAFT_COMMAND_LOG=str(command_log), GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=str(sandbox / 'global.gitconfig'))   # machine level, isolated
 
     def run(script, args=(), cwd=None, mode='', fail_at=1):
         log.unlink(missing_ok=True)
@@ -167,18 +168,18 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
     assert (by_gitignore / '.git/info/exclude').read_text() == '# mine\n' and (by_gitignore / '.gitignore').read_text() == '.flow/\n'
     print('PASS: layout.sh refuses a main checkout before Orca; in a linked worktree it keeps .flow/ out of git once, in the shared exclude file, never .gitignore')
 
-    # Switching an agent is a config edit; an unknown agent or a non-Claude Lead stops before Orca.
+    # Switching an agent is a config edit; unknown agents stop before Orca.
     write_models(BUILDER='claude')
     result, calls = run('layout.sh', [str(worktree)])
     assert result.returncode == 0, result.stderr
     builder = [value(c, '--command') for c in calls if c[:2] == ['terminal', 'split']][0]
     assert builder == 'claude ' + ' '.join(claude_flags('BUILDER')), builder
-    for bad in [dict(BUILDER='vim'), dict(LEAD='codex')]:
+    for bad in [dict(BUILDER='vim'), dict(LEAD='vim')]:
         write_models(**bad)
         result, calls = run('layout.sh', [str(worktree)])
         assert result.returncode != 0 and not calls and not result.stdout.strip(), (bad, result, calls)
     write_models()
-    print('PASS: launchers follow <ROLE>_AGENT; unknown agent or non-Claude Lead stops before any Orca call')
+    print('PASS: launchers follow <ROLE>_AGENT; an unknown agent stops before any Orca call')
 
     for stage in [1, 2, 3, 4, 5, 6]:
         for mode in ['exit', 'bad-json', 'no-handle', 'refused'] if stage < 4 else ['exit']:
@@ -187,6 +188,49 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
             assert len(calls) == stage, (stage, mode, calls)
             assert not result.stdout.strip(), (stage, mode, result.stdout)
     print('PASS: Orca refusal/nonzero/malformed/missing handle stops without success or further commands')
+
+    # Model override: git config mergecraft.<role> = <agent>/<model>/<effort>, read in the target
+    # worktree in git's order (worktree > repo > global); a role without it stays on models.conf.
+    def model_in(cwd, role):
+        r = subprocess.run(['zsh', str(REPO / 'bin/mergecraft'), 'model', role], cwd=cwd, env=env, capture_output=True, text=True)
+        return r.returncode, r.stdout.split(), r.stderr
+    def opened(wt):   # (Lead command, Builder command) as layout.sh passes them, and the Lead's argv
+        r, calls = run('layout.sh', [str(wt)], cwd=sandbox)
+        assert r.returncode == 0, r.stderr
+        return value(calls[0], '--command').split()[0], value(calls[1], '--command'), execute_commands(calls)[0]
+    claude_lead = lambda flags: [*flags, '--append-system-prompt-file', str(home / '.agents/mergecraft/lead.md')]
+    def codex_lead(args, flags):
+        assert args[:-1] == flags and str(home / '.agents/mergecraft/lead.md') in args[-1] and 'No task is assigned' in args[-1], args
+    assert opened(linked) == ('claude', 'codex ' + ' '.join(codex_flags('BUILDER')), claude_lead(claude_flags('LEAD')))
+    git('config', '--local', 'mergecraft.builder', 'claude/m-repo/e-repo', cwd=fresh)   # repo: one role only
+    assert opened(linked) == ('claude', 'claude --model m-repo --effort e-repo', claude_lead(claude_flags('LEAD')))
+    git('config', '--global', 'mergecraft.builder', 'codex/m-glob/e-glob', cwd=fresh)   # repo beats global
+    git('config', '--global', 'mergecraft.lead', 'codex/m-glob/e-glob', cwd=fresh)      # global when nothing narrower
+    lead, builder, args = opened(linked)
+    assert (lead, builder) == ('codex', 'claude --model m-repo --effort e-repo'), (lead, builder)
+    codex_lead(args, ['-m', 'm-glob', '-c', 'model_reasoning_effort=e-glob'])
+    lead, builder, args = opened(worktree)   # outside git: only the global level
+    assert (lead, builder) == ('codex', 'codex -m m-glob -c model_reasoning_effort=e-glob'), (lead, builder)
+    git('config', 'extensions.worktreeConfig', 'true', cwd=fresh)   # worktree beats repo
+    git('config', '--worktree', 'mergecraft.lead', 'claude/m-wt/e-wt', cwd=linked)
+    git('config', '--worktree', 'mergecraft.builder', 'codex/org/m-wt/e-wt', cwd=linked)   # a model may hold a slash
+    assert opened(linked) == ('claude', 'codex -m org/m-wt -c model_reasoning_effort=e-wt',
+                              claude_lead(['--model', 'm-wt', '--effort', 'e-wt']))
+    assert model_in(fresh, 'builder')[:2] == (0, ['claude', '--model', 'm-repo', '--effort', 'e-repo'])   # other worktree: repo level
+    assert model_in(fresh, 'reviewer')[:2] == (0, ['claude', *claude_flags('REVIEWER')])                  # unset role: models.conf
+    for bad in ['claude/m', 'claude//e', '/m/e', 'claude/m/', 'vim/m/e', '']:
+        git('config', '--worktree', 'mergecraft.builder', bad, cwd=linked)
+        rc, out, err = model_in(linked, 'builder')
+        assert rc != 0 and not out and ('mergecraft.builder' in err or 'unknown agent' in err), (bad, rc, out, err)
+        r, calls = run('layout.sh', [str(linked)])
+        assert r.returncode != 0 and not calls and not r.stdout.strip(), (bad, r, calls)
+    git('config', '--worktree', '--unset', 'mergecraft.builder', cwd=linked)   # --unset goes back a level
+    assert model_in(linked, 'builder')[:2] == (0, ['claude', '--model', 'm-repo', '--effort', 'e-repo'])
+    git('config', '--worktree', '--unset', 'mergecraft.lead', cwd=linked)
+    git('config', '--local', '--unset', 'mergecraft.builder', cwd=fresh)
+    Path(env['GIT_CONFIG_GLOBAL']).unlink()
+    assert opened(linked) == ('claude', 'codex ' + ' '.join(codex_flags('BUILDER')), claude_lead(claude_flags('LEAD')))
+    print('PASS: git config mergecraft.<role> overrides one role (worktree > repo > global, else models.conf) for a Claude or Codex Lead and Builder; bad values stop before Orca')
 
     # bin/mergecraft: worktree name lookup and `new` wiring, against a stubbed Orca.
     repo = sandbox / 'repo'
@@ -202,6 +246,7 @@ with open(os.environ['MERGECRAFT_COMMAND_LOG'], 'a') as f: f.write(json.dumps(sy
 import json, os, sys
 with open(os.environ['MERGECRAFT_CALL_LOG'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + chr(10))
 if sys.argv[1:3] == ['worktree', 'list']: print(os.environ['MERGECRAFT_LISTING'])
+elif sys.argv[1:3] == ['worktree', 'show']: print(json.dumps({'ok': True, 'result': {'worktree': {'path': os.environ['MERGECRAFT_NEW_PATH']}}}))
 elif sys.argv[1:3] == ['worktree', 'create']: print(json.dumps({'ok': True, 'result': {'worktree': {'path': os.environ['MERGECRAFT_NEW_PATH']}}}))
 elif sys.argv[1:3] == ['orchestration', 'worker-start']: print(json.dumps({'ok': True, 'result': {}}))
 elif sys.argv[1] == 'terminal': print(json.dumps({'ok': True, 'result': {'handle': 'term_1'}}))
@@ -327,8 +372,11 @@ else: sys.exit(9)
             for keep in [[], ['--keep-open']]:   # without the flag the worker closes after reporting
                 r, calls, _ = mergecraft_cmd(['start', *keep, role, str(req), *extra], sandbox)
                 assert r.returncode == 0, r.stderr
-                assert calls == [['orchestration', 'worker-start', '--agent', agent, *claude_flags(role.upper()),
-                                  '--worktree', sel, '--spec-file', str(req), *keep, '--json']], calls
+                expected = [['orchestration', 'worker-start', '--agent', agent, *claude_flags(role.upper()),
+                             '--worktree', sel, '--spec-file', str(req), *keep, '--json']]
+                if sel == 'id:wt-1':
+                    expected.insert(0, ['worktree', 'show', '--worktree', sel, '--json'])
+                assert calls == expected, calls
     r, calls, _ = mergecraft_cmd(['start', 'builder', '.flow/' + req.name], wt_path)
     assert r.returncode == 0 and value(calls[0], '--spec-file') == str(req), (r.stderr, calls)
     req.write_text('Read ~/.agents/mergecraft/reviewer.md before anything else.\n')   # backticks optional
@@ -353,6 +401,25 @@ else: sys.exit(9)
     write_models()
     assert not (wt_path / 'INJECTED').exists() and not (sandbox / 'INJECTED').exists()
     print('PASS: mergecraft start passes the role flags, the request and --keep-open only when asked, refuses unknown roles and requests not opening with the role file')
+
+    # mergecraft start resolves the override in its target worktree: the cwd, a path or an Orca selector.
+    git('config', '--local', 'mergecraft.reviewer', 'codex/m-rev/e-rev', cwd=fresh)
+    git('config', '--local', 'mergecraft.builder', 'claude/m-b/e-b', cwd=fresh)
+    fenv['MERGECRAFT_NEW_PATH'] = str(linked)   # what `orca worktree show` answers
+    for role, want in [('reviewer', ['codex', '--model', 'm-rev', '--effort', 'e-rev']), ('builder', ['claude', '--model', 'm-b', '--effort', 'e-b'])]:
+        req.write_text(head(role))
+        for cwd, extra, sel in [(linked, [], 'current'), (sandbox, [str(linked)], 'path:' + str(linked)), (sandbox, ['id:wt-2'], 'id:wt-2')]:
+            r, calls, _ = mergecraft_cmd(['start', role, str(req), *extra], cwd)
+            assert r.returncode == 0 and calls[-1][2:8] == ['--agent', *want] and value(calls[-1], '--worktree') == sel, (role, extra, r.stderr, calls)
+        r, calls, _ = mergecraft_cmd(['start', role, str(req)], sandbox)   # another target: models.conf
+        assert r.returncode == 0 and value(calls[-1], '--model') == MODELS[role.upper()][0], (r.stderr, calls)
+    for bad in ['codex/m-rev', 'vim/m/e']:
+        git('config', '--local', 'mergecraft.builder', bad, cwd=fresh)
+        r, calls, _ = mergecraft_cmd(['start', 'builder', str(req)], linked)
+        assert r.returncode != 0 and not calls and not r.stdout, (bad, r.stderr, calls)
+    git('config', '--local', '--remove-section', 'mergecraft', cwd=fresh)
+    fenv['MERGECRAFT_NEW_PATH'] = str(wt_path)
+    print('PASS: mergecraft start passes the override of its target worktree (cwd, path, Orca selector) for claude and codex; bad values stop before Orca')
 
     # Extension: a new role is its role file plus three models.conf lines; no other file changes.
     copy, home2 = sandbox / 'copy', sandbox / 'home2'

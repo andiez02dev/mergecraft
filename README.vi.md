@@ -18,14 +18,16 @@ Lệnh ngắn `mergecraft` (cài ở `~/.local/bin/mergecraft`), dùng cho mọi
 
 ```sh
 mergecraft new FNX-60-ten-task [-b base] [-r repo]   # tạo worktree; Lead trái, Builder phải, tracker dưới Lead
-mergecraft open [worktree]                           # mở Mergecraft; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
+mergecraft open [worktree]                           # mở Mergecraft trong worktree của task; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
 mergecraft track [worktree]                          # tracker ngay trong terminal này
 mergecraft start [--keep-open] <role> <request.md> [worktree]   # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý; --keep-open giữ worker mở sau khi báo kết quả (Builder thứ hai)
 mergecraft ls [-r repo]                              # liệt kê worktree
 mergecraft set-status <status> [worktree]            # đổi dòng Status trong plan; từ chối bước chuyển không hợp lệ (không có status: in bảng)
-mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò, lấy từ models.conf
+mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò trong worktree này (xem phần Model)
 mergecraft status                                    # kiểm tra link cài đặt
 ```
+
+`mergecraft open` từ chối bản checkout chính của repo: mỗi task chạy trong worktree liên kết riêng (`mergecraft new <tên>`), nên `.flow/` của task biến mất khi xoá worktree.
 
 Các script gốc bên dưới vẫn dùng được trực tiếp.
 
@@ -36,7 +38,7 @@ Mở Mergecraft cho một worktree bất kỳ đã có trong Orca:
 ~/.orca/mergecraft/layout.sh /đường/dẫn/worktree "Tên riêng"
 ```
 
-Mặc định mở **một tab: Lead bên trái, Builder (mặc định là Codex) bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò lấy từ `~/.orca/mergecraft/models.conf`; luật của Lead (`~/.agents/mergecraft/lead.md`) được nạp sẵn vào system prompt nên không có tin nhắn mở đầu. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft cũng thêm `/.flow/` vào file `info/exclude` dùng chung của repo (nếu `.flow/` chưa bị bỏ qua) để ghi chú riêng trong `.flow/` không lọt vào git; `.gitignore` của repo không bị sửa. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
+Mặc định mở **một tab: Lead bên trái, Builder (mặc định là Codex) bên phải, tracker dưới Lead**, tên `Mergecraft · <tên thư mục>`. Agent, model và effort của từng vai trò xem ở phần Model. Lead dùng luật trong `~/.agents/mergecraft/lead.md`. Hai CLI khởi động sẵn, chưa có task thì chờ bạn giao việc. Mở Mergecraft cũng thêm `/.flow/` vào file `info/exclude` dùng chung của repo (nếu `.flow/` chưa bị bỏ qua) để ghi chú riêng trong `.flow/` không lọt vào git; `.gitignore` của repo không bị sửa. Mở Mergecraft không tự chuyển focus; các terminal cũ không bị đóng hoặc đổi cấu hình.
 
 Bạn giao việc → Lead lập plan → giao việc vào pane Builder có sẵn trong cùng tab → nhận kết quả/kiểm tra → **hỏi bạn trước khi tạo Reviewer** (hoặc Lead tự review nếu thay đổi nhỏ, ít rủi ro). Không push/merge nếu bạn chưa giao. Tài khoản Codex và Claude do bạn tự chọn/chuyển trong Orca; Mergecraft không chọn tài khoản. Chạy script cần zsh, python3, Orca, Claude và Codex đã được thiết lập/đăng nhập.
 
@@ -68,10 +70,17 @@ Phần kiểm tra thay Orca bằng stub, không chạy phiên AI thật hay mở
 
 `tests/verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.
 
-Hai giới hạn:
+## Model
 
-- Lead phải chạy bằng Claude: `layout.sh` từ chối `LEAD_AGENT` khác, vì luật của Lead được nạp qua cờ `--append-system-prompt-file` của Claude.
-- Pane Builder do layout mở nhận model và effort lúc mở layout; Lead nhận pane đó bằng `worker-start --terminal`, lệnh này không đi kèm được `--model` hay `--effort`. Sửa `models.conf` thì pane này chỉ đổi theo sau khi bạn mở lại layout.
+`~/.orca/mergecraft/models.conf` giữ agent, model và effort mặc định của từng vai trò. Muốn đổi riêng một vai trò, đặt `mergecraft.<role>` thành `<agent>/<model>/<effort>` (agent là `claude` hoặc `codex`) bằng `git config`; git đọc giá trị trong worktree, mức hẹp nhất thắng:
+
+| Mức | Lệnh |
+|---|---|
+| Task (worktree này) | `git config --worktree mergecraft.builder <agent>/<model>/<effort>`; cần bật `git config extensions.worktreeConfig true` một lần cho mỗi repo |
+| Repo (mọi worktree của nó) | `git config --local mergecraft.builder <agent>/<model>/<effort>` |
+| Máy (mọi repo) | `git config --global mergecraft.builder <agent>/<model>/<effort>` |
+
+Muốn quay về thì chạy `git config --unset` với cùng cờ mức. Chạy `mergecraft model <role>` trong một worktree để xem vai trò đó đang dùng gì; giá trị không đủ ba phần hoặc agent chưa có adapter sẽ bị từ chối. Lead và pane Builder nhận lệnh lúc mở layout (Lead nhận pane đó bằng `worker-start --terminal`, lệnh này không đi kèm được `--model` hay `--effort`), nên thay đổi chỉ tới hai pane này sau khi chạy lại `mergecraft open`; vai trò mở bằng `mergecraft start` dùng giá trị mới ngay. Lead chạy Claude nạp `lead.md` làm system prompt; Lead chạy Codex nhận lời nhắc đầu tiên bảo đọc file đó.
 
 ## Khôi phục
 

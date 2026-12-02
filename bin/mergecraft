@@ -18,7 +18,7 @@ Usage: mergecraft <command> [args]
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
   set-status <status> [worktree]   change the Status line of .flow/plan.md (no status: show allowed moves)
   model <role> [--for cli|worker-start]   print a role's agent command (cli, default) or
-                                   worker-start flags, from models.conf (any role there)
+                                   worker-start flags for this worktree: git config mergecraft.<role>, else models.conf
   status                           check the Mergecraft install links
 
 <worktree> is a path, or a worktree name from `mergecraft ls`; omitted = current directory.
@@ -48,14 +48,21 @@ agent_flags() {   # <agent> <model> <effort>
   esac
 }
 
-# A role's start command from models.conf: <ROLE>_AGENT/_MODEL/_EFFORT, looked up by name.
+# A role's start command: `git config mergecraft.<role>` = <agent>/<model>/<effort> when set, read
+# in the target worktree so git's own order applies (worktree > repo > global), else
+# <ROLE>_AGENT/_MODEL/_EFFORT from models.conf, looked up by name.
 #   cli          -> agent CLI plus its flags, for a terminal --command
 #   worker-start -> --agent/--model/--effort for `orca orchestration worker-start`
-role_cmd() {   # <role> <cli|worker-start>
+role_cmd() {   # <role> <cli|worker-start> [directory in the target worktree]
   [[ $1 =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || die "unknown role '$1'"
-  local R=${(U)1} a m e flags
+  local R=${(U)1} key="mergecraft.${(L)1}" a m e o flags
   source "$FLOW/models.conf"
   a=${(P)${:-${R}_AGENT}:-}; m=${(P)${:-${R}_MODEL}:-}; e=${(P)${:-${R}_EFFORT}:-}
+  if o=$(git -C "${3:-$PWD}" config --get "$key"); then   # exit 1 = no key: keep models.conf
+    # The model is the middle part, so it may itself hold a slash.
+    [[ $o =~ '^[^/]+/.+/[^/]+$' ]] || die "git config $key must be <agent>/<model>/<effort>, not '$o'"
+    a=${o%%/*}; m=${${o#*/}%/*}; e=${o##*/}
+  elif (( $? != 1 )); then die "cannot read git config $key in ${3:-$PWD}"; fi
   [[ -n $a && -n $m && -n $e ]] || die "unknown role '$1': set ${R}_AGENT, ${R}_MODEL and ${R}_EFFORT in $FLOW/models.conf"
   flags=$(agent_flags "$a" "$m" "$e")
   case $2 in
@@ -136,14 +143,29 @@ print(w["path"])')
     # Without --keep-open the worker closes after it reports (the Reviewer).
     keep=(); [[ ${1:-} == --keep-open ]] && { keep=(--keep-open); shift; }
     (( $# == 2 || $# == 3 )) || die "usage: mergecraft start [--keep-open] <role> <request-file> [worktree]"
-    flags=$(role_cmd "$1" worker-start)   # separate assignment so an unknown role stops here
+    [[ $1 =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || die "unknown role '$1'"
     role=${(L)1}; req=${2:A}; sel=${3:-current}
-    [[ -f $HOME/.agents/mergecraft/$role.md ]] || die "no role file ~/.agents/mergecraft/$role.md"
     [[ -f $req && -r $req ]] || die "no readable request: $2"
+    case $sel in
+      current) wt=$PWD ;;
+      *)
+        if [[ -d $sel ]]; then
+          wt=${sel:A}; sel="path:$wt"
+        else
+          wt=$(orca worktree show --worktree "$sel" --json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+p = ((d.get("result") or {}).get("worktree") or {}).get("path")
+if d.get("ok") is False or not p:
+    sys.exit("mergecraft: cannot resolve the target worktree")
+print(p)') || die "cannot select agent for worktree: $sel"
+        fi ;;
+    esac
+    flags=$(role_cmd "$1" worker-start "$wt")
+    [[ -f $HOME/.agents/mergecraft/$role.md ]] || die "no role file ~/.agents/mergecraft/$role.md"
     first=$(head -n 1 "$req" | tr -d '`\r')   # the path may be in backticks
     want="Read ~/.agents/mergecraft/$role.md before anything else."
     [[ $first == $want ]] || die "the first line of $2 must be: $want"
-    [[ -d $sel ]] && sel="path:${sel:A}"
     exec orca orchestration worker-start ${(Q)${(z)flags}} --worktree "$sel" --spec-file "$req" "${keep[@]}" --json ;;
   ls)
     repo=""; [[ ${1:-} == (-r|--repo) ]] && repo=${2:?}
