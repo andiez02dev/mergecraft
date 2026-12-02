@@ -1,26 +1,26 @@
 #!/bin/zsh
-# flow: short commands for Coding Flow in any Orca repo.
+# mergecraft: short commands for Mergecraft in any Orca repo.
 set -euo pipefail
-FLOW="$HOME/.orca/flow"
-SRC=${0:A}   # symlinks resolved -> <repo>/bin/flow
+FLOW="$HOME/.orca/mergecraft"
+SRC=${0:A}   # symlinks resolved -> <repo>/bin/mergecraft
 
 usage() { cat <<'EOF'
-Usage: flow <command> [args]
+Usage: mergecraft <command> [args]
 
-  new <name> [-r repo] [-b base]   create an Orca worktree and open Coding Flow in it
-  open [worktree]                  open Coding Flow (Lead left, Builder right, tracker)
+  new <name> [-r repo] [-b base]   create an Orca worktree and open Mergecraft in it
+  open [worktree]                  open Mergecraft (Lead left, Builder right, tracker)
   manual [worktree]                open the 4-pane manual layout
   track [worktree]                 run the tracker in this terminal
   review <worktree> <round|request.md>   open a Reviewer (only after you approved it)
   ls [-r repo]                     list worktrees (current repo, or all repos outside one)
-  status                           check the Coding Flow install links
+  status                           check the Mergecraft install links
 
-<worktree> is a path, or a worktree name from `flow ls`; omitted = current directory.
+<worktree> is a path, or a worktree name from `mergecraft ls`; omitted = current directory.
 <repo> is an Orca repo name (`orca repo list`) or a path; omitted = repo of the current directory.
 EOF
 }
 
-die() { print -u2 -- "flow: $*"; exit 1; }
+die() { print -u2 -- "mergecraft: $*"; exit 1; }
 
 # Main checkout of the git repo containing $1 (works from linked worktrees too).
 main_repo() {
@@ -49,22 +49,22 @@ resolve_wt() {
 import json, os, sys
 name, here = sys.argv[1], sys.argv[2]
 d = json.load(sys.stdin)
-if d.get("ok") is False: sys.exit("flow: Orca refused the worktree list")
+if d.get("ok") is False: sys.exit("mergecraft: Orca refused the worktree list")
 ws = d["result"]["worktrees"]
 hits = [w for w in ws if name in (w.get("displayName"), os.path.basename(w.get("path", "")))]
 if len(hits) > 1 and here:
     mine = {w.get("repoId") for w in ws if w.get("path") == here}
     hits = [w for w in hits if w.get("repoId") in mine] or hits
 hits = [w["path"] for w in hits]
-if not hits: sys.exit("flow: no Orca worktree named " + repr(name) + " (see: flow ls)")
-if len(hits) > 1: sys.exit("flow: several worktrees named " + repr(name) + ", pass a path:\n  " + "\n  ".join(hits))
+if not hits: sys.exit("mergecraft: no Orca worktree named " + repr(name) + " (see: mergecraft ls)")
+if len(hits) > 1: sys.exit("mergecraft: several worktrees named " + repr(name) + ", pass a path:\n  " + "\n  ".join(hits))
 print(hits[0])' "$arg" "$here"
 }
 
 cmd=${1:-help}; (( $# )) && shift
 case $cmd in
   new)
-    (( $# )) || die "usage: flow new <name> [-r repo] [-b base]"
+    (( $# )) || die "usage: mergecraft new <name> [-r repo] [-b base]"
     name=$1; shift; repo=""; base=""
     while (( $# )); do
       case $1 in
@@ -80,7 +80,7 @@ case $cmd in
 import json, sys
 d = json.load(sys.stdin)
 w = (d.get("result") or {}).get("worktree") or {}
-if d.get("ok") is False or not w.get("path"): sys.exit("flow: Orca did not create the worktree")
+if d.get("ok") is False or not w.get("path"): sys.exit("mergecraft: Orca did not create the worktree")
 print(w["path"])')
     print -r -- "worktree: $wt"
     exec "$FLOW/layout.sh" "$wt" ;;
@@ -89,7 +89,7 @@ print(w["path"])')
     case $cmd in open) exec "$FLOW/layout.sh" "$wt" ;; manual) exec "$FLOW/manual-layout.sh" "$wt" ;;
       track) exec "$FLOW/track.sh" "$wt" ;; esac ;;
   review)
-    (( $# == 2 )) || die "usage: flow review <worktree> <round|request.md>"
+    (( $# == 2 )) || die "usage: mergecraft review <worktree> <round|request.md>"
     wt=$(resolve_wt "$1"); exec "$FLOW/review.sh" "$wt" "$2" ;;
   ls)
     repo=""; [[ ${1:-} == (-r|--repo) ]] && repo=${2:?}

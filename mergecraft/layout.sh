@@ -2,8 +2,8 @@
 # Usage: layout.sh [worktree-path] [tab-title]
 set -euo pipefail
 WT="${1:-$PWD}"; WT="${WT:A}"
-TITLE="${2:-Coding Flow · $(basename "$WT")}"
-FLOW="$HOME/.orca/flow"
+TITLE="${2:-Mergecraft · $(basename "$WT")}"
+FLOW="$HOME/.orca/mergecraft"
 h() { python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin)

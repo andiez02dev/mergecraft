@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Open the 4-pane coding flow layout in Orca for one worktree.
+# Open the 4-pane Mergecraft layout in Orca for one worktree.
 #   ┌ lead · claude ─────────┬ builder-1 · codex ─────────┐
 #   ├ tracker ───────────────┼ builder-2 · codex ─────────┤
 # Usage: manual-layout.sh [worktree-path] [tab-title]
 set -euo pipefail
 WT="${1:-$PWD}"; WT="${WT:A}"
-TITLE="${2:-Coding Flow · $(basename "$WT")}"
-FLOW="$HOME/.orca/flow"
+TITLE="${2:-Mergecraft · $(basename "$WT")}"
+FLOW="$HOME/.orca/mergecraft"
 h() { python3 -c 'import json, sys
 try:
     d = json.load(sys.stdin)

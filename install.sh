@@ -1,18 +1,18 @@
 #!/bin/zsh
-# Install Coding Flow for Orca, Claude and Codex.
+# Install Mergecraft for Orca, Claude and Codex.
 #   ./install.sh           link every target to this repo (edit the repo, changes apply at once)
 #   ./install.sh --copy    copy files instead (repo can be moved or deleted afterwards)
 #   ./install.sh --status  show where each target points, change nothing
-# Existing non-link targets are moved to ~/.coding-flow-backups/<timestamp>/ (outside skill
+# Existing non-link targets are moved to ~/.mergecraft-backups/<timestamp>/ (outside skill
 # folders, so agents never load backups as duplicate skills).
 set -euo pipefail
-here=${0:A:h}; mode=${1:-link}; bk="$HOME/.coding-flow-backups/$(date +%Y%m%d%H%M%S)"
+here=${0:A:h}; mode=${1:-link}; bk="$HOME/.mergecraft-backups/$(date +%Y%m%d%H%M%S)"
 
 pairs=(
-  "$here/flow"              "$HOME/.orca/flow"
+  "$here/mergecraft"              "$HOME/.orca/mergecraft"
   "$here/agents/AGENTS.md"  "$HOME/.agents/AGENTS.md"
-  "$here/agents/flow"       "$HOME/.agents/flow"
-  "$here/bin/flow"          "$HOME/.local/bin/flow"
+  "$here/agents/mergecraft"       "$HOME/.agents/mergecraft"
+  "$here/bin/mergecraft"          "$HOME/.local/bin/mergecraft"
 )
 for s in "$here"/skills/*(/); do
   pairs+=("$s" "$HOME/.agents/skills/${s:t}" "$s" "$HOME/.claude/skills/${s:t}")
@@ -41,4 +41,4 @@ for src dst in "${pairs[@]}"; do
   if [[ $mode == --copy && $src == $here/* ]]; then cp -R "$src" "$dst"; else ln -s "$src" "$dst"; fi
 done
 echo "Installed ($mode). Backups (if any): $bk. Choose Codex/Claude accounts in Orca."
-[[ :$PATH: == *:$HOME/.local/bin:* ]] || echo "Add ~/.local/bin to PATH to use the 'flow' command."
+[[ :$PATH: == *:$HOME/.local/bin:* ]] || echo "Add ~/.local/bin to PATH to use the 'mergecraft' command."

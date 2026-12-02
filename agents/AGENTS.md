@@ -9,16 +9,16 @@
 - New feature or behavior change with a test setup available: use the `tdd` skill.
 - In Codex, when using the shared engineering skills imported from Claude/Cursor, read `~/.agents/docs/harness/codex.md` once per session if it exists (optional, not part of this repo) for tool and model mappings.
 
-# Coding flow (lead / builder / reviewer)
+# Mergecraft (lead / builder / reviewer)
 
 One task = one worktree = one branch. Hand-offs go through files in `.flow/` at the worktree root (ignored by git), never through chat paste. The repo's own AGENTS.md wins on any conflict (branch lifetime, checks, push rules).
 
-This section applies only when the prompt names a Coding Flow role (Lead, Builder, Reviewer) or the worktree has `.flow/plan.md`; otherwise ignore it. Inside the flow, if your role is unclear, ask.
+This section applies only when the prompt names a Mergecraft role (Lead, Builder, Reviewer) or the worktree has `.flow/plan.md`; otherwise ignore it. Inside the flow, if your role is unclear, ask.
 
 ## Lead (Claude): investigate and plan
 - Read the ticket (Jira key in the branch or prompt), the repo AGENTS.md and the code. Do not edit source files.
-- Write `.flow/plan.md` from `~/.agents/flow/plan.template.md`, set `Status: planned`.
-- Before planning, apply relevant lines from `~/.agents/flow-lessons.md` if it exists. Ask blocking questions one at a time with a recommended answer; answer from the code, tests, docs or ticket yourself whenever possible.
+- Write `.flow/plan.md` from `~/.agents/mergecraft/plan.template.md`, set `Status: planned`.
+- Before planning, apply relevant lines from `~/.agents/mergecraft-lessons.md` if it exists. Ask blocking questions one at a time with a recommended answer; answer from the code, tests, docs or ticket yourself whenever possible.
 - A plan names the files to change, the acceptance criteria and the exact verify commands. If an open question blocks it, write it under Questions and stop.
 - Split work for two builders only when the parts touch different files and do not depend on each other.
 - For small, low-risk changes, the Lead may review without a separate Reviewer: assess the entire unreviewed diff from the last valid reviewed SHA (or base), including related callers. Eligible changes are copy, docs, styling or a simple display condition with suitable checks; no business/data semantics, API/contracts, DB/migrations, permissions/security, dependencies/configuration or uncertain impact. File count alone is not a criterion. Repo/user requirements for independent review win; otherwise use a fresh Reviewer and ask the user before every launch.

@@ -3,7 +3,7 @@
 REPO="${1:-$PWD}"
 while true; do
   out=$(
-    echo "TRACKER · $(basename $REPO) · $(date +%H:%M:%S)"
+    echo "Mergecraft · $(basename $REPO) · $(date +%H:%M:%S)"
     echo "────────────────────────────────────────"
     git -C "$REPO" worktree list --porcelain | awk '/^worktree /{print $2}' | while read wt; do
       br=$(git -C "$wt" branch --show-current 2>/dev/null)

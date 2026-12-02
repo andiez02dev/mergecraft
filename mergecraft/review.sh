@@ -31,7 +31,7 @@ try:
 except (ValueError, TypeError) as e:
     sys.exit(str(e))'; }
 R=$(basename "$REQ" .md)
-PROMPT="Role: Reviewer. Read $REQ and review per the reviewer flow. Do not edit source files."
+PROMPT="Role: Reviewer. Read $REQ and review per Mergecraft reviewer instructions. Do not edit source files."
 REVIEWER=$(orca terminal create --worktree "path:$WT" --title "review $R · $(basename "$WT")" \
   --command "claude ${(q)PROMPT}" --json | h)
 print -r -- "Reviewer opened for $REQ (reviewer=$REVIEWER)"
