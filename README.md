@@ -14,9 +14,9 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 ## Layout
 | Path | Installs to |
 |---|---|
-| `mergecraft/` | `~/.orca/mergecraft/` (layout, review request template, tracker, `models.conf`) |
+| `mergecraft/` | `~/.orca/mergecraft/` (layout, tracker, `models.conf`) |
 | `agents/AGENTS.md` | `~/.agents/AGENTS.md`, linked as `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `agents/mergecraft/` | `~/.agents/mergecraft/` (role files `<role>.md`, plan, review and repo-profile templates, `commit-policy.md`) |
+| `agents/mergecraft/` | `~/.agents/mergecraft/` (role files `<role>.md`, request templates `<role>-request.template.md`, plan, review and repo-profile templates, `commit-policy.md`) |
 | `skills/` | `~/.agents/skills/` and `~/.claude/skills/` |
 | `bin/mergecraft` | `~/.local/bin/mergecraft` (short commands, see below) |
 
@@ -39,16 +39,16 @@ mergecraft set-status <status> [worktree]             # change the plan's Status
 mergecraft model <role> [--for cli|worker-start]      # a role's agent command or worker-start flags from models.conf
 mergecraft status                                     # install links
 ```
-The default opens one terminal tab: Lead on the left, an idle Codex Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer (and any second Builder) starts as a fresh worker with `mergecraft start`, the Reviewer only after your consent. The request's first line must be `Read ~/.agents/mergecraft/<role>.md before anything else.`
+The default opens one terminal tab: Lead on the left, an idle Codex Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer (and any second Builder) starts as a fresh worker with `mergecraft start`, the Reviewer only after your consent. The request comes from `~/.agents/mergecraft/<role>-request.template.md`; its first line must be `Read ~/.agents/mergecraft/<role>.md before anything else.`
 
 Bundled skills: `scoped-verify`, `verification-before-completion`, `tdd`, `diagnosing-bugs`. `orchestration`/`orca-cli` come with Orca. Codex/Claude accounts are chosen by you in Orca; the flow never picks accounts. Repo rules always win over this flow.
 
 ## Extend
 - **Skill**: add `skills/<name>/` with `SKILL.md` (frontmatter `name: <name>` and a `description`) and `agents/openai.yaml` with its Codex policy (`allow_implicit_invocation: true` so Codex may load it whenever it fits, which every bundled skill uses; `false` only for a skill that must be invoked as `$name`). `./install.sh` links every skill folder.
-- **Role**: add `agents/mergecraft/<role>.md` opening with `# Mergecraft — <Role>`, three lines `<ROLE>_AGENT/_MODEL/_EFFORT` in `mergecraft/models.conf`, and the sentences in `lead.md` that say when the Lead calls it with `mergecraft start <role> <request>`.
+- **Role**: add `agents/mergecraft/<role>.md` opening with `# Mergecraft — <Role>`; for a role started from a request (every role but the Lead), `agents/mergecraft/<role>-request.template.md` whose first line is `Read ~/.agents/mergecraft/<role>.md before anything else.`; three lines `<ROLE>_AGENT/_MODEL/_EFFORT` in `mergecraft/models.conf`, and the sentences in `lead.md` that say when the Lead calls it with `mergecraft start <role> <request>`.
 - **Agent CLI**: one branch in `agent_flags` in `bin/mergecraft` saying how it takes a model and an effort.
 
-`verify_mergecraft.py` fails when a role lacks its role file or config lines, or a skill lacks its frontmatter or policy.
+`verify_mergecraft.py` fails when a role lacks its role file, request template or config lines, or a skill lacks its frontmatter or policy.
 
 Two limits:
 - The Lead must run on Claude: `layout.sh` refuses any other `LEAD_AGENT`, because the Lead rules load through Claude's `--append-system-prompt-file`.

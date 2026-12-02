@@ -45,7 +45,7 @@ Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file n�
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
 - Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
 
-Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. Dòng đầu của file request phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
+Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. File request viết từ `~/.agents/mergecraft/reviewer-request.template.md`; dòng đầu của nó phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead.
 
 ## Kiểm tra
 
@@ -61,7 +61,7 @@ Phần kiểm tra thay Orca bằng stub, không chạy phiên AI thật hay mở
 ## Mở rộng
 
 - Thêm skill: tạo thư mục `skills/<tên>/` có `SKILL.md` (frontmatter `name` trùng tên thư mục, có `description`) và `agents/openai.yaml` khai báo `allow_implicit_invocation` cho Codex.
-- Thêm vai trò: tạo `agents/mergecraft/<role>.md` mở đầu bằng `# Mergecraft — <Role>`, thêm ba dòng `<ROLE>_AGENT/_MODEL/_EFFORT` vào `models.conf`, rồi viết vào `lead.md` khi nào Lead gọi nó bằng `mergecraft start <role> <request>`.
+- Thêm vai trò: tạo `agents/mergecraft/<role>.md` mở đầu bằng `# Mergecraft — <Role>`; vai trò nào được mở từ một request (mọi vai trò trừ Lead) cần thêm `agents/mergecraft/<role>-request.template.md` có dòng đầu là `Read ~/.agents/mergecraft/<role>.md before anything else.`; thêm ba dòng `<ROLE>_AGENT/_MODEL/_EFFORT` vào `models.conf`, rồi viết vào `lead.md` khi nào Lead gọi nó bằng `mergecraft start <role> <request>`.
 - Thêm CLI agent: thêm một nhánh trong `agent_flags` của `bin/mergecraft`.
 
 `verify_mergecraft.py` báo lỗi nếu thiếu một trong các phần trên.

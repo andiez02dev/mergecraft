@@ -24,6 +24,12 @@ def roles_and_skills(repo):
              if re.match(rf'# Mergecraft — {re.escape(p.stem)}\b', p.read_text(), re.I)}
     assert roles == files, ('models.conf roles != role files (agents/mergecraft/<role>.md opening "# Mergecraft — <Role>")',
                             sorted(roles), sorted(files))
+    # Every role but the Lead starts from a request: its template opens by pointing to the role file
+    # (the line `mergecraft start` checks; backticks optional).
+    for role in roles - {'lead'}:
+        t = repo / f'agents/mergecraft/{role}-request.template.md'
+        first = t.read_text().split('\n', 1)[0].replace('`', '') if t.exists() else ''
+        assert first == f'Read ~/.agents/mergecraft/{role}.md before anything else.', ('request template must open with its role file', role)
     for d in sorted(p for p in (repo / 'skills').iterdir() if p.is_dir()):
         front = re.match(r'---\n(.*?)\n---\n', (d / 'SKILL.md').read_text(), re.S)
         meta = dict(re.findall(r'^(\w+):[ \t]*(.*)$', front.group(1), re.M)) if front else {}
@@ -294,6 +300,7 @@ else: sys.exit(9)
     (home2 / '.orca/mergecraft').symlink_to(copy / 'mergecraft')
     (home2 / '.agents/mergecraft').symlink_to(copy / 'agents/mergecraft')
     (copy / 'agents/mergecraft/tester.md').write_text('# Mergecraft — Tester\n\nTest the change.\n')
+    (copy / 'agents/mergecraft/tester-request.template.md').write_text(head('tester'))
     with (copy / 'mergecraft/models.conf').open('a') as f:
         f.write('TESTER_AGENT=codex\nTESTER_MODEL=t-test\nTESTER_EFFORT=e-test\n')
     assert roles_and_skills(copy) == roles_and_skills(REPO) | {'tester'}
@@ -312,6 +319,15 @@ else: sys.exit(9)
     except AssertionError:
         pass
     (copy / 'agents/mergecraft/tester.md').write_text('# Mergecraft — Tester\n')
+    for bad in [None, '# Tester request\n\n' + head('tester'), head('builder')]:
+        t = copy / 'agents/mergecraft/tester-request.template.md'
+        t.unlink() if bad is None else t.write_text(bad)
+        try:
+            roles_and_skills(copy)
+            raise SystemExit('FAIL: a role without a request template opening with its role file passed the extension check')
+        except AssertionError:
+            pass
+    (copy / 'agents/mergecraft/tester-request.template.md').write_text(head('tester'))
     new_skill = copy / 'skills/new-skill'
     (new_skill / 'agents').mkdir(parents=True)
     (new_skill / 'agents/openai.yaml').write_text('policy:\n  allow_implicit_invocation: true\n')
@@ -331,7 +347,7 @@ else: sys.exit(9)
         raise SystemExit('FAIL: a skill without an explicit Codex policy passed the extension check')
     except AssertionError:
         pass
-    print('PASS: a new role (role file + three models.conf lines) works with mergecraft model/start; a new skill folder needs only SKILL.md and openai.yaml; missing parts are caught')
+    print('PASS: a new role (role file, request template, three models.conf lines) works with mergecraft model/start; a new skill folder needs only SKILL.md and openai.yaml; missing parts are caught')
 
 # Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
 agents = (REPO / 'agents/AGENTS.md').read_text()
@@ -346,9 +362,8 @@ installed = {'~/.agents/mergecraft/': REPO / 'agents/mergecraft', '~/.orca/merge
 for name, text in texts.items():
     for prefix, name_ref in re.findall(r'(~/\.agents/mergecraft/|~/\.orca/mergecraft/)([\w.-]+)', text):
         assert (installed[prefix] / name_ref).exists(), (name, prefix + name_ref)
-template_lines = [l for l in texts['mergecraft/review-request.template.md'].splitlines() if l and not l.startswith('#')]
-assert template_lines[0].startswith('Read `~/.agents/mergecraft/reviewer.md` before anything else.'), template_lines[0]
-assert 'Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else."' in texts['agents/mergecraft/lead.md']
+for role in ['builder', 'reviewer']:
+    assert f'~/.agents/mergecraft/{role}-request.template.md' in texts['agents/mergecraft/lead.md'], role
 for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
     found = [n for n, t in texts.items() if phrase in t.lower()]
     assert len(found) == 1, (phrase, found)

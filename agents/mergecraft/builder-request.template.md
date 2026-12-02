@@ -1,0 +1,18 @@
+Read `~/.agents/mergecraft/builder.md` before anything else.
+
+# Builder request — <task> — round <n>
+
+Role: Builder.
+
+Plan: <plan-path>
+Files allowed to change: <paths from the plan>
+
+## Verify
+```sh
+<exact commands from the plan's Verify>
+```
+
+## Correction round (omit in round 1)
+Findings: <blocking findings to fix, or the review report path>
+Verify for this round (picked with `scoped-verify`): <commands>
+Fold corrections into: <existing logical task commit, SHA and subject; `commit-policy.md` decides whether that is safe>

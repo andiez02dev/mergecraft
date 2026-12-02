@@ -12,7 +12,7 @@ Read `~/.agents/skills/orchestration/SKILL.md` once and pick the right CLI (exam
 
 One Builder by default. Codex/Claude accounts are chosen by the user in Orca; never choose, switch or read accounts or credentials.
 
-1. Write `.flow/builder-request.md`. Its first line is "Read `~/.agents/mergecraft/builder.md` before anything else." Then: Role: Builder, plan path, files allowed to change, Verify. Correction rounds: list the findings and the Verify picked with `scoped-verify`, and name the existing logical task commit that corrections fold into (`commit-policy.md` decides whether that is safe). Do not restate the Builder or Commit policy rules in the request.
+1. Write `.flow/builder-request.md` from `~/.agents/mergecraft/builder-request.template.md` (it starts by pointing to `builder.md`); fill its correction-round fields in correction rounds. Do not restate the Builder or Commit policy rules in the request.
 2. Reuse the Builder pane on the right of this Lead, titled `builder · <Builder agent> (main)`. Inspect `orca terminal list --worktree current --include-visual-layouts --json` and match **this Lead's tab**, not just the workspace or pane title (several flows may share a worktree). Verify the terminal runs the Builder's agent and is idle with `terminal show` / `terminal wait --for tui-idle` before adopting it. Dispatch through Orca, never by typing a task into a terminal:
    ```text
    orca orchestration worker-start --terminal <builder-pane-handle> --worktree current --spec-file .flow/builder-request.md --keep-open --json
@@ -37,7 +37,7 @@ When the build and checks pass and a separate Reviewer is required, ask: **"Buil
 
 After consent:
 
-1. The Builder has stopped editing the checkout. Write a new request from `~/.orca/mergecraft/review-request.template.md` (it starts by pointing to `reviewer.md`): plan, base SHA, HEAD SHA, round, previous reviewed SHA, acceptance, scope, Builder evidence paths and additional risk-focused checks per `scoped-verify`. Which checks to rerun follows `reviewer.md` § Verify; for each additional check, explain why. Do not restate the Reviewer rules in the request.
+1. The Builder has stopped editing the checkout. Write a new request from `~/.agents/mergecraft/reviewer-request.template.md` (it starts by pointing to `reviewer.md`): plan, base SHA, HEAD SHA, round, previous reviewed SHA, acceptance, scope, Builder evidence paths and additional risk-focused checks per `scoped-verify`. Which checks to rerun follows `reviewer.md` § Verify; for each additional check, explain why. Do not restate the Reviewer rules in the request.
 2. Open a **fresh Reviewer session**: `mergecraft start reviewer <request-path>`. It does not ask for consent itself, and it omits `--keep-open`: the Reviewer closes automatically after reporting its result; preserve the review files. Never reuse the Lead/Builder terminal, never resume or fork the Lead's history, never build and review at the same time.
 3. The Reviewer works per `reviewer.md` and writes `.flow/review.md` and the plan status.
 4. `CHANGES`: send blocking findings to the **same Builder** (request path only); optional suggestions are not required. Reassess the entire unreviewed diff, including unresolved findings, before choosing the next review path; **ask again** before opening any new Reviewer. If the same issue fails after two fixes: summarize the cause and change approach.
