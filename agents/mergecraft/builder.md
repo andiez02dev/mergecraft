@@ -1,6 +1,6 @@
 # Mergecraft — Builder
 
-Read `~/.agents/mergecraft/commit-policy.md` too; it governs every commit you make. Repo rules win on any conflict.
+Read `~/.agents/mergecraft/commit-policy.md` too. It governs commit subjects (§ Naming) and when to commit or fold corrections. Repo rules win on any conflict.
 
 - Change the plan's `Status:` only with `mergecraft set-status <status>`, never by editing the line; it refuses moves the flow does not allow.
 - Read `.flow/plan.md` first, then run `mergecraft set-status building`. No plan, or the command refuses: stop and ask. Change only what the plan lists; anything else goes under Deviations with the reason.

@@ -1,6 +1,7 @@
-# <TICKET> — <title>
+# <task title>
 
 Status: planned
+Ticket: <uppercase key or none>
 Base branch: main
 Base SHA: <commit the branch was cut from>
 Dispatch: <builder dispatch id>

@@ -271,16 +271,18 @@ else: sys.exit(9)
     assert r.returncode != 0 and not ran and 'several' in r.stderr, (r.stderr, ran)
     r, calls, ran = mergecraft_cmd(['open', 'missing'], sandbox)
     assert r.returncode != 0 and not ran, (r.stderr, ran)
-    r, calls, ran = mergecraft_cmd(['new', 'FNX-2', '-b', 'develop'], repo)
+    r, calls, ran = mergecraft_cmd(['new', 'FNX-60-prevent-duplicate-invitations', '-b', 'develop'], repo)
     assert r.returncode == 0 and ran == [[str(wt_path)]], (r.stderr, ran)
-    c = calls[0]
-    assert c[:2] == ['worktree', 'create'] and value(c, '--repo') == 'path:' + str(repo.resolve()), c
-    assert value(c, '--name') == 'FNX-2' and value(c, '--base-branch') == 'develop' and '--no-parent' in c, c
-    r, calls, ran = mergecraft_cmd(['new', 'FNX-3', '-r', 'other-repo'], sandbox)
-    assert r.returncode == 0 and value(calls[0], '--repo') == 'name:other-repo', (r.stderr, calls)
+    assert calls == [['worktree', 'create', '--repo', 'path:' + str(repo.resolve()),
+                      '--name', 'FNX-60-prevent-duplicate-invitations', '--no-parent', '--json',
+                      '--base-branch', 'develop']], calls
+    r, calls, ran = mergecraft_cmd(['new', 'explain-model-selection', '-r', 'other-repo'], sandbox)
+    assert r.returncode == 0 and ran == [[str(wt_path)]], (r.stderr, ran)
+    assert calls == [['worktree', 'create', '--repo', 'name:other-repo',
+                      '--name', 'explain-model-selection', '--no-parent', '--json']], calls
     r, calls, ran = mergecraft_cmd(['new', 'FNX-4'], sandbox)
     assert r.returncode != 0 and not calls and not ran, (r.stderr, calls)
-    print('PASS: mergecraft open/new resolve worktree names and repos, refuse ambiguous or missing targets')
+    print('PASS: mergecraft open/new resolve repos, refuse ambiguous or missing targets, and forward ticketed and ticketless names as given')
 
     # Real layout.sh behind bin/mergecraft: open refuses a main checkout (cwd, path, subfolder, Orca name)
     # with no terminal call; a linked worktree, a folder outside git and `new` still open.
@@ -479,13 +481,13 @@ else: sys.exit(9)
         pass
     print('PASS: a new role (role file, request template, three models.conf lines) works with mergecraft model/start; a new skill folder needs only SKILL.md and openai.yaml; missing parts are caught')
 
-# Rule files: AGENTS.md only points to role files, every referenced file exists, each moved rule has one source.
+# Rule files: AGENTS.md points to role files and the shared naming policy; each rule has one source.
 agents = (REPO / 'agents/AGENTS.md').read_text()
 for section in ['# Verification', '# Skills', '# Mergecraft']:
     assert section in agents, section
 assert not re.search(r'^## (Lead|Builder|Reviewer|Commit policy)', agents, re.M), 'role rules back in AGENTS.md'
 assert '`~/.agents/mergecraft/<role>.md`' in agents, 'role-file convention missing from AGENTS.md'
-assert not re.search(r'mergecraft/[\w.-]+\.md', agents), 'AGENTS.md lists role files instead of the convention'
+assert set(re.findall(r'mergecraft/([\w.-]+\.md)', agents)) == {'commit-policy.md'}, 'AGENTS.md should only name the shared policy'
 docs = [REPO / 'README.md', REPO / 'README.vi.md', *sorted((REPO / 'agents').rglob('*.md'))]
 texts = {d.relative_to(REPO).as_posix(): d.read_text() for d in docs}
 installed = {'~/.agents/mergecraft/': REPO / 'agents/mergecraft', '~/.orca/mergecraft/': ROOT}
@@ -512,6 +514,18 @@ for role in ['agents/mergecraft/builder.md', 'agents/mergecraft/reviewer.md', 'a
 hand_set = [n for n, t in texts.items() if re.search(r'Status: (building|built|review-pass|changes)', t)]
 assert not hand_set, ('status set by hand instead of mergecraft set-status', hand_set)
 print('PASS: AGENTS.md points to role files, hand-offs start with them, each moved rule lives in one file')
+
+# The shared policy supplies naming examples and both READMEs show the names accepted by the CLI.
+policy = texts['agents/mergecraft/commit-policy.md']
+for example in ['fix(invites): reject a second pending invite (FNX-60)',
+                'fix(invites): prevent duplicate invitations (FNX-60)', 'docs: explain model selection']:
+    assert f'`{example}`' in policy, example
+for doc in ['README.md', 'README.vi.md']:
+    for name in ['FNX-60-prevent-duplicate-invitations', 'explain-model-selection']:
+        assert f'mergecraft new {name}' in texts[doc], (doc, name)
+assert '`commit-policy.md` § Naming' in texts['agents/mergecraft/lead.md'].split('## Finish after PASS', 1)[1]
+assert 'Ticket: <uppercase key or none>' in texts['agents/mergecraft/plan.template.md']
+print('PASS: ticketed and ticketless naming examples and the Lead handoff use the shared policy')
 
 # Models: only models.conf names a role's model or effort; every agent the Lead starts takes the helper's flags.
 code = {p.relative_to(REPO).as_posix(): p.read_text() for p in [REPO / 'bin/mergecraft', *sorted(ROOT.glob('*.sh'))]}

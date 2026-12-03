@@ -7,11 +7,11 @@ Lead / Builder / Reviewer coding workflow for [Orca](https://github.com/stablyai
 - **Lead** (`layout.sh`): writes `.flow/plan.md`, starts the Builder automatically, **asks you before every Reviewer**, writes `.flow/pr.md` after PASS and asks before push/PR. Rules: [`agents/mergecraft/lead.md`](agents/mergecraft/lead.md).
 - **Builder**: builds, runs Verify, commits logical changes. Rules: [`agents/mergecraft/builder.md`](agents/mergecraft/builder.md).
 - **Reviewer** (fresh session): reviews the diff, reuses valid Builder evidence and runs risk-focused checks with `scoped-verify`. Rules: [`agents/mergecraft/reviewer.md`](agents/mergecraft/reviewer.md).
-- **Commit policy** (all roles): [`agents/mergecraft/commit-policy.md`](agents/mergecraft/commit-policy.md).
+- **Naming and commit policy** (all roles): [`agents/mergecraft/commit-policy.md`](agents/mergecraft/commit-policy.md).
 
 Small, low-risk changes may be reviewed by the Lead instead of a separate Reviewer; the criteria are in `lead.md` § Choose the review path. The Lead keeps private notes outside every repo: a cross-repo lessons file (`~/.agents/mergecraft-lessons.md`) and one profile per repo with its environment, Verify and Scoped checks (`~/.agents/mergecraft-repos/<repo folder name>.md`, from `agents/mergecraft/repo-profile.template.md`); see `lead.md` § Plan and § Lessons. It also orders `.flow/pr.md` for review (§ Finish after PASS).
 
-`agents/AGENTS.md` is loaded by every Claude and Codex session, so it only holds a short pointer: the role file of role `<role>` is `~/.agents/mergecraft/<role>.md`, read only by sessions that play that role. Each rule lives in one file; `tests/verify_mergecraft.py` fails if a moved rule is copied into another.
+`agents/AGENTS.md` is loaded by every Claude and Codex session. It points each Mergecraft role to `~/.agents/mergecraft/<role>.md` and points agents choosing a new worktree name to the shared naming policy. Each rule lives in one file; `tests/verify_mergecraft.py` fails if a moved rule is copied into another.
 
 ## Layout
 | Path | Installs to |
@@ -34,7 +34,7 @@ Small, low-risk changes may be reviewed by the Lead instead of a separate Review
 ## Commands
 `mergecraft` works in any repo registered in Orca. The repo comes from `-r <name|path>` or the current directory.
 ```zsh
-mergecraft new FNX-60-some-task [-b base] [-r repo]   # create a worktree; Lead left, Builder right, tracker below Lead
+mergecraft new FNX-60-prevent-duplicate-invitations [-b base] [-r repo]  # create a worktree and open Mergecraft
 mergecraft open [worktree]                            # open Mergecraft in a task worktree; worktree = name from `mergecraft ls` or path, default cwd
 mergecraft track [worktree]                           # tracker in this terminal
 mergecraft start [--keep-open] <role> <request.md> [worktree]   # fresh worker for a role; the Reviewer only after you approved the round; --keep-open keeps it open after it reports (a second Builder)
@@ -43,6 +43,8 @@ mergecraft set-status <status> [worktree]             # change the plan's Status
 mergecraft model <role> [--for cli|worker-start]      # a role's agent command or worker-start flags for this worktree (see Models)
 mergecraft status                                     # install links
 ```
+For a task without a ticket, use a name such as `mergecraft new explain-model-selection`. Supply the complete name. Mergecraft passes it to Orca, which applies its configured Git branch prefix. See the [naming policy](agents/mergecraft/commit-policy.md#naming) for commit and PR examples.
+
 `mergecraft open` refuses a repo's main checkout: every task runs in its own linked worktree (`mergecraft new <name>`), so its `.flow/` goes away when the worktree is removed.
 
 The default opens one terminal tab: Lead on the left, an idle Builder on the right, and tracker below Lead. When a task is ready, the Lead adopts that same Builder pane through orchestration; it does not open a separate Builder tab. Opening the layout starts both CLIs but dispatches no task. The Reviewer (and any second Builder) starts as a fresh worker with `mergecraft start`, the Reviewer only after your consent; a second Builder gets `--keep-open` so it stays open for fixes, the Reviewer closes after it reports. The request comes from `~/.agents/mergecraft/<role>-request.template.md`; its first line must be `Read ~/.agents/mergecraft/<role>.md before anything else.`

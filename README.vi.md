@@ -17,7 +17,7 @@ Chạy từ thư mục gốc của repo:
 Lệnh ngắn `mergecraft` (cài ở `~/.local/bin/mergecraft`), dùng cho mọi repo đã thêm vào Orca. Repo lấy từ `-r <tên|đường dẫn>` hoặc thư mục đang đứng:
 
 ```sh
-mergecraft new FNX-60-ten-task [-b base] [-r repo]   # tạo worktree; Lead trái, Builder phải, tracker dưới Lead
+mergecraft new FNX-60-prevent-duplicate-invitations [-b base] [-r repo]  # tạo worktree và mở Mergecraft
 mergecraft open [worktree]                           # mở Mergecraft trong worktree của task; worktree = tên trong `mergecraft ls` hoặc đường dẫn, mặc định thư mục hiện tại
 mergecraft track [worktree]                          # tracker ngay trong terminal này
 mergecraft start [--keep-open] <role> <request.md> [worktree]   # mở worker mới cho một vai trò; Reviewer chỉ sau khi bạn đồng ý; --keep-open giữ worker mở sau khi báo kết quả (Builder thứ hai)
@@ -26,6 +26,8 @@ mergecraft set-status <status> [worktree]            # đổi dòng Status trong
 mergecraft model <role> [--for cli|worker-start]     # in lệnh agent hoặc cờ worker-start của một vai trò trong worktree này (xem phần Model)
 mergecraft status                                    # kiểm tra link cài đặt
 ```
+
+Với task không có ticket, dùng tên như `mergecraft new explain-model-selection`. Hãy truyền tên đầy đủ. Mergecraft chuyển tên này cho Orca, còn Orca áp dụng tiền tố nhánh Git đã cấu hình. Xem ví dụ về commit và tiêu đề PR trong [quy tắc đặt tên](agents/mergecraft/commit-policy.md#naming).
 
 `mergecraft open` từ chối bản checkout chính của repo: mỗi task chạy trong worktree liên kết riêng (`mergecraft new <tên>`), nên `.flow/` của task biến mất khi xoá worktree.
 
@@ -47,7 +49,7 @@ Quy tắc của từng vai trò chỉ nằm trong các file tiếng Anh, file n�
 - Lead: `~/.agents/mergecraft/lead.md` (cách chọn Lead review hay Reviewer riêng, file lessons, hồ sơ repo trong `~/.agents/mergecraft-repos/`, `.flow/pr.md`).
 - Builder: `~/.agents/mergecraft/builder.md`.
 - Reviewer: `~/.agents/mergecraft/reviewer.md` (dùng lại bằng chứng của Builder, khi nào chạy lại Verify).
-- Quy tắc commit (amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
+- Quy tắc đặt tên và commit (tên worktree và nhánh, tiêu đề PR, amend/fixup, viết lại lịch sử): `~/.agents/mergecraft/commit-policy.md`.
 
 Sau khi bạn đồng ý review, Lead mở Reviewer bằng `mergecraft start reviewer .flow/review-request-r2.md`. File request viết từ `~/.agents/mergecraft/reviewer-request.template.md`; dòng đầu của nó phải là `Read ~/.agents/mergecraft/reviewer.md before anything else.`, nếu không lệnh sẽ từ chối. Lệnh không tự hỏi hay kiểm tra sự đồng ý của bạn; việc hỏi trước là luật của Lead. Builder thứ hai được mở bằng `mergecraft start --keep-open builder <request>` để vẫn mở cho các lượt sửa; Reviewer không có cờ này nên tự đóng sau khi báo kết quả.
 
