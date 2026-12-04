@@ -17,6 +17,14 @@ Rewrite safety: <remote/sharing evidence, target commits, preserved previous-rev
 ## Context
 <what the code does today, the files involved, the pitfalls/docs that apply>
 
+## Impact
+<Lead, before hand-off; a small low-risk change may write `none — <reason>`>
+- Callers / entry points: <reached by the change, found by grep or discovery, not a hand list>
+- Data and states: <what the API/DB actually accepts, including items in flight>
+- Replaced or bypassed behavior: <the existing path and its side effects that must be kept>
+- Consumers: <interfaces/UI that use anything whose shape or wording changes>
+- Unknowns: <each marked unverified>
+
 ## Changes
 - [ ] `path/to/file` — <what changes>
 

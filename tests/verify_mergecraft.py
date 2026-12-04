@@ -498,7 +498,8 @@ for name, text in texts.items():
         assert (installed[prefix] / name_ref).exists(), (name, prefix + name_ref)
 for role in ['builder', 'reviewer']:
     assert f'~/.agents/mergecraft/{role}-request.template.md' in texts['agents/mergecraft/lead.md'], role
-for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base']:
+assert '## Impact' in texts['agents/mergecraft/plan.template.md']
+for phrase in ['duplicate full', 'unpublished', 'two-endpoint', 'merge-base', 'that impact missed', 'fill its impact']:
     found = [n for n, t in texts.items() if phrase in t.lower()]
     assert len(found) == 1, (phrase, found)
 for field in ['Diff base:', 'Reviewed SHA:', 'Blocking findings:', 'Reused Builder evidence:', 'Run by reviewer:']:
