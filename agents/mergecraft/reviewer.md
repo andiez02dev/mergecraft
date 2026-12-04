@@ -13,7 +13,7 @@ Start only after the Lead has the user's consent for this round. Do not edit sou
 - Record deviations such as worker limits and confirm no required tests were omitted. Red or unrunnable checks must be stated, never reported as PASS.
 
 ## Check
-Acceptance met, repo rules kept, tests cover the change, no scope creep, Verify actually ran green. Functional, data, security, accessibility, acceptance/rules issues or missing evidence may block. Style preferences without concrete harm are optional.
+Acceptance met, repo rules kept, tests cover the change, no scope creep, Verify actually ran green. Compare the diff with the plan's Impact: a caller, consumer or side effect listed there but not handled, or one the diff reaches that Impact missed, is a finding. Functional, data, security, accessibility, acceptance/rules issues or missing evidence may block. Style preferences without concrete harm are optional.
 
 ## Report
 Write `.flow/review.md` (or the report path in the request) from `~/.agents/mergecraft/review.template.md` with `Review type: Reviewer`.
